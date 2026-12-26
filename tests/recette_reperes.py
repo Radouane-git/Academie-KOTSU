@@ -169,6 +169,12 @@ async def run():
                 m = await pg.evaluate("[...document.querySelectorAll('.mycol .sw')].map(s=>{const r=s.getBoundingClientRect(),t=s.querySelector('span');return [t.textContent,r.width>=44&&r.height>=44,t.scrollWidth<=s.clientWidth+1]})")
                 ok(n + " : 19 couleurs, assez grandes, noms entiers", len(m) == 19 and all(x[1] and x[2] for x in m), [x for x in m if not (x[1] and x[2])])
                 ok(n + " : rien ne déborde", await pg.evaluate("document.documentElement.scrollWidth<=innerWidth"))
+            for ta in ((360, 740), (390, 844), (768, 1024), (1366, 900), (1920, 1000)):   # sous le prénom, au même endroit pour tous, ouvert ou fermé
+                pg = await page("leo/parcours", taille=ta); pos = []
+                for k in ("leo", "ines", "sarah"):
+                    await pg.evaluate(f"location.hash='#{k}/parcours'"); await pause(pg)
+                    for _ in range(2): pos.append(await pg.evaluate("(()=>{const h=document.querySelector('.dossier-hero h1').getBoundingClientRect(),b=document.querySelector('.col-btn').getBoundingClientRect(),p=document.querySelector('.dossier-hero').getBoundingClientRect();return [Math.round(b.left-h.left),Math.round(b.top-h.bottom),Math.round(b.left-p.left)]})()")); await pg.click("[data-col]"); await pause(pg, 150)
+                ok(f"E20 · {ta[0]} px : « Changer ma couleur » sous le prénom, à la même place pour les trois", all(x == pos[0] for x in pos) and pos[0][0] == 0 and 0 <= pos[0][1] <= 12, pos)
             pg = await page("leo/parcours"); fam = "JSON.stringify(KZT.S.fam.children.map(c=>c.theme||''))"; av = json.loads(await pg.evaluate(fam)); fond = "getComputedStyle(document.querySelector('.dossier-hero')).backgroundColor"
             await pg.click("[data-col]"); await pause(pg); f0 = await pg.evaluate(fond); await pg.click('[data-mycol="Cobalt"]'); await pause(pg); ap = json.loads(await pg.evaluate(fam))
             ok("E20 · un toucher change toute la page", await pg.evaluate(fond) == "rgb(35, 88, 204)")
