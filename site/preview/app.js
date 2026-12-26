@@ -932,7 +932,7 @@ function renderBilan(){
  return h;}
 /* ------------------------------------------------------------ emploi du temps de la semaine (0.16) */
 var TT_CAT={ecole:["École","#E3F1F4","#0D3B45","#0E5E6F"],cours:["Cours et soutien","#EFEAFE","#3D2A7A","#6B4FD8"],sport:["Sport","#FFE5DD","#7A2412","#FF6B4A"]};
-function ttCat(a){return (a.sport||/taekwondo|hand|match|vtt|foot|judo|basket|sport|natation|danse|piscine|tennis|rugby|escalade|gym/i.test(a.label||""))?"sport":"cours";}
+function ttCat(a){return (a.sport||/taekwondo|hand|match|vtt|foot|judo|basket|sport|natation|danse|piscine|tennis|rugby|escalade|\bgym(nastique)?\b/i.test(a.label||""))?"sport":"cours";}
 function ttDay(c,d){var out=[];var prev=null;
  lessonsOf(c.id,d.date).forEach(function(l){var s=mins(l.s),e=mins(l.e)||s+55;
   if(prev&&prev.l===l.m&&prev.e===s&&!!prev.x===!!l.x){prev.e=e;if(l.r&&prev.r.indexOf(l.r)<0)prev.r.push(l.r);return;}

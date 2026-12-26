@@ -44,7 +44,7 @@ async def run():
             pg = await page()
             now = await T(pg, ".step.now"); ok("A15 · 17h45 : la mission mise en avant est du soir", re.search(r"· (1[7-9]|2\d)h", now), now[:60])
             ok("A15 · la révision du matin reste à sa place", "7h20 · Pas cochée ce matin" in await T(pg, ".path"))
-            ok("A15 · et « Commencer » reste visible sans défiler", await pg.evaluate("document.querySelector('.step-go').getBoundingClientRect().bottom<=innerHeight"))
+            ok("A15 · et « Commencer » reste visible sans défiler", await pg.evaluate("document.querySelector('.step-go').getBoundingClientRect().bottom<=document.querySelector('.secnav').getBoundingClientRect().top"))
             pg = await page(heure="07:10"); ok("A15 · à 7h10, c'est elle qu'il faut faire", "À faire maintenant · 7h20" in await T(pg, ".step.now"), await T(pg, ".step.now .st-t"))
             pg = await page(heure="13:00"); ok("A15 · à 13h, celle du soir est annoncée comme la prochaine, sans fausse urgence", "Prochaine mission · 18h00" in await T(pg, ".step.now"), await T(pg, ".step.now .st-t"))
             pg = await page(heure="20:30")
@@ -150,6 +150,9 @@ async def run():
             await pg.click('[data-wstep="-1"]'); await pause(pg); await pg.click("[data-wmode=horaires]"); await pause(pg); s = await T(pg, ".wstep"); await pg.click("[data-wmode=planning]"); await pause(pg)
             ok("A22 · la semaine choisie est gardée d'une vue à l'autre", "dernière" in s and "dernière" in await T(pg, ".wstep"), s)
             ok("A22 · le choix touché garde le clavier", await pg.evaluate("document.activeElement.getAttribute('data-wmode')") == "planning")
+            pg = await page("sarah"); await pg.evaluate("KZT.S.fam.children[2].activities=[{wd:2,start:'14h00',end:'16h00',label:'Partiel (Gymnase)'},{wd:2,start:'18h00',end:'19h00',label:'Gym'}];location.hash='#sarah/edt'"); await pause(pg)
+            g = await pg.evaluate("[...document.querySelectorAll('.tt-b')].filter(b=>/Gym/.test(b.title)).map(b=>[b.textContent.slice(0,7),getComputedStyle(b).getPropertyValue('--b').trim()])"); ok("Emploi du temps · « Gymnase » (un lieu) n'est pas du sport, « Gym » oui", len(g) == 2 and g[0][1] != g[1][1], g)
+            await pg.evaluate("location.hash='#leo/semaine'"); await pause(pg)
             ok("1.1 · « Emploi du temps » remplace « Horaires »", "Emploi du temps" in await T(pg, ".wtoggle") and "Horaires" not in await T(pg, ".wtoggle"))
 
         async def e34():
