@@ -175,7 +175,7 @@ async def run():
     await pg.select_option("#x-child","leo"); await pg.locator("label.seg",has_text="À faire le").click()
     tom=await pg.evaluate("()=>{const d=new Date(Date.now()-new Date().getTimezoneOffset()*60000);return d.toISOString().slice(0,10)}")
     await pg.fill("#x-due",tom); await pg.fill("#x-subj","Test"); await pg.fill("#x-text","Mission de test"); await pg.locator("#addhw button[type=submit]").click(); await pg.wait_for_timeout(600)
-    ok("Mission : le message dit quand l'enfant la verra", "prochaine synchronisation" in await txt("#addhw .msg"), await txt("#addhw .msg"))
+    ok("Mission : le message dit quand l'enfant la verra", "prochaine synchronisation" in await txt("#okbar"), await txt("#okbar p"))
     await go("accueil"); await pg.locator(".home-card").first.click(); await pg.wait_for_timeout(600)
     t=await pg.inner_text("#root")
     ok("Mission ajoutée visible pour l'enfant", "Mission de test" in t)

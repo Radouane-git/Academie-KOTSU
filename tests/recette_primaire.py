@@ -111,7 +111,7 @@ async def reglages(b, w):
     ok(X("Primaire : ni EcoleDirecte ni mot de passe"), await pg.locator(".srcs").count() == 0 and await pg.locator("input[type=password]").count() == 0)
     await pg.click("[data-kd='pri|mer|1']"); await pg.select_option("#pri-fin", "17h30"); await pg.click("[data-kd='pri|max|45']"); await pg.click("#next2"); await pg.wait_for_timeout(500); await mes("étape 3")
     await pg.click("[data-kd='pri|coche|parent']"); await pg.click("[data-kd='pri|paper|Menthe']"); await pg.click("[data-kd='pri|uni|grands']"); await pg.wait_for_timeout(100); await mes("étape 3, écran des grands")
-    ok(X("Écran des grands : couleur de héros proposée"), await pg.locator("[data-kd^='th|']").count() == 9); await pg.click("[data-kd='pri|uni|origami']")
+    ok(X("Écran des grands : couleur de héros proposée"), await pg.locator("[data-kd^='th|']").count() == 19); await pg.click("[data-kd='pri|uni|origami']")
     t = await T(".kok"); ok(X("Résumé"), all(x in t for x in ["17 h 30", "mercredi matin", "45 min", "20 h 30"]), await T(".kok"))
     await pg.click("#add"); await pg.wait_for_timeout(500); z = await kid("zoe")
     ok(X("Ajout : réglages exacts"), z["level"] == "primaire" and z["source"] == "aucun" and z["max_min"] == 45 and z["paper"] == "Menthe" and z["coche"] == "parent" and z["bedtime"] == "20h30" and "univers" not in z and z["school_fallback"] == {"1": ["8h30", "17h30"], "2": ["8h30", "17h30"], "4": ["8h30", "17h30"], "5": ["8h30", "17h30"], "3": ["8h30", "11h30"]}, z)

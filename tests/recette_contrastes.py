@@ -18,9 +18,10 @@ document.querySelectorAll('#root *').forEach(e=>{if(e.offsetParent===null&&getCo
  const size=parseFloat(s.fontSize),w=+s.fontWeight;const big=size>=24||(size>=18.66&&w>=700);
  if(r<(big?3:4.5)){const k=(e.className||e.tagName).toString().slice(0,28)+' «'+t.slice(0,22)+'» '+r.toFixed(2);if(!seen.has(k)){seen.add(k);bad.push(k);}}});
 return bad.slice(0,15);}"""
-# Les 9 couleurs de héros (0.26.1) : la démo n'en utilise que 3 ; on rejoue les écrans des enfants avec les 6 autres,
+# Les 19 couleurs de héros (0.40) : la démo n'en utilise que 3 ; on rejoue les écrans des enfants avec les autres,
 # toutes les missions cochées pour faire apparaître le bandeau « Journée bouclée » (cas Éclair du 01/12).
-THEME_SETS=[None,["Jade","Ombre","Brasier"],["Émeraude","Éclair","Graphite"],["Lagon","Sakura","Améthyste"]]
+THEME_SETS=[None,["Jade","Ombre","Brasier"],["Émeraude","Éclair","Graphite"],["Lagon","Sakura","Améthyste"],
+  ["Cobalt","Cosmos","Orchidée"],["Grenat","Volcan","Bronze"],["Bambou","Glacier","Glycine"],["Néon","Lagon","Sakura"]]
 KID_ROUTES=[f"{k}{s}" for k in KIDS for s in ["","/semaine","/equipe","/parcours"]]
 DEMO=json.load(open(__import__("pathlib").Path(__file__).resolve().parent.parent/"site"/"demo.json",encoding="utf-8"))
 def all_done(demo):
