@@ -1443,7 +1443,6 @@ button.ocell{cursor:pointer}
 /* 0.44.0 : présentation à la première connexion (.pz) */
 .pz{position:fixed;inset:0;z-index:15;background:#0D3B45;display:grid;place-items:center;color:var(--ink);padding-top:env(safe-area-inset-top)}
 .pz-box{position:relative;width:100%;height:100%;background:#fff;overflow:hidden}
-@media (min-width:700px){.pz-box{width:430px;height:min(780px,calc(100dvh - 48px));border-radius:32px;box-shadow:0 24px 80px rgba(0,0,0,.35)}}
 .pz-car{height:100%;display:flex;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none}.pz-car::-webkit-scrollbar{display:none}
 .pz-s{flex:0 0 100%;min-width:0;scroll-snap-align:start;scroll-snap-stop:always;height:100%;display:flex;flex-direction:column;padding-bottom:calc(116px + env(safe-area-inset-bottom))}
 .pz-sc{flex:1;min-height:0;background:var(--c) repeating-conic-gradient(from 0deg at 82% 30%,rgba(255,255,255,.11) 0 4deg,transparent 4deg 12deg);display:grid;place-items:center;padding:56px 24px 20px;position:relative;overflow:hidden}
@@ -1472,6 +1471,15 @@ button.ocell{cursor:pointer}
 @keyframes pzup{from{opacity:0;transform:translateY(24px)}}@keyframes pzpop{0%{opacity:0;transform:scale(.3)}70%{transform:scale(1.12)}}@keyframes pzhit{from{opacity:0;transform:scale(2.4) rotate(-25deg)}}@keyframes pzgrow{from{width:0}}
 @media (max-height:720px){.pz-sc{padding:52px 24px 12px}.pz-sc>*{zoom:.76}.pz-tx{min-height:176px;padding-top:18px}.pz-tx h2{font-size:1.25rem}.pz-tx p{font-size:1rem;margin-top:6px}.pz-s{padding-bottom:calc(100px + env(safe-area-inset-bottom))}.pz-ft{padding-bottom:calc(14px + env(safe-area-inset-bottom))}.pz-dots{margin-bottom:12px}}
 @media (max-height:560px){.pz-sc{display:none}.pz-tx{margin:auto 0;padding-top:56px}.pz-skip{background:#3A4250}}
+/* tablette : même ordre que sur téléphone, en plein écran et en plus grand */
+@media (min-width:700px) and (min-height:561px){.pz-sc{padding:64px 32px 32px}.pz-sc>*{zoom:1.5}.pz-tx{min-height:220px;padding:36px 48px 0;text-align:center}.pz-tx h2{font-size:2rem}.pz-tx p{font-size:1.25rem;max-width:34rem;margin:14px auto 0}
+ .pz-s{padding-bottom:calc(140px + env(safe-area-inset-bottom))}.pz-ft{width:min(420px,100%);margin:0 auto;padding-bottom:calc(36px + env(safe-area-inset-bottom))}.pz-skip{top:20px;right:24px}}
+/* ordinateur, tablette couchée : le dessin à gauche, le texte et le bouton à droite */
+@media (min-width:900px) and (min-height:561px) and (min-aspect-ratio:1/1){.pz-s{flex-direction:row;padding-bottom:0}.pz-sc{flex:0 0 55%;padding:32px}.pz-sc>*{zoom:1.35}
+ .pz-tx{flex:1;min-width:0;min-height:0;text-align:left;display:flex;flex-direction:column;justify-content:center;padding:0 clamp(40px,5vw,96px) 150px}.pz-tx h2{font-size:clamp(1.75rem,2.6vw,2.75rem)}.pz-tx p{font-size:clamp(1.125rem,1.4vw,1.375rem);margin:18px 0 0;max-width:30rem}
+ .pz-ft{inset:auto 0 0 55%;width:auto;margin:0;padding:0 clamp(40px,5vw,96px) clamp(40px,9vh,96px)}.pz-dots{justify-content:flex-start;margin-bottom:24px}.pz-go{max-width:22rem}
+ .pz-skip{background:none;color:var(--ink);text-decoration:underline;text-underline-offset:3px}.pz-skip:focus-visible{outline-color:#FF6B4A}}
+@media (min-width:1400px) and (min-height:800px) and (min-aspect-ratio:1/1){.pz-sc>*{zoom:1.75}.pz-tx p{font-size:1.5rem;max-width:34rem}.pz-go{max-width:26rem;min-height:60px;font-size:1.25rem}}
 @media print{.okbar,.ver{display:none!important}}
 </style>
 </head>
