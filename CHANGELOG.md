@@ -5,7 +5,7 @@ Numérotation : `MAJEUR.MINEUR.CORRECTIF` (ex. 0.2.1).
 - **mineur** (0.**2**.0) : une nouveauté (un réglage, un écran, une règle de planning) ;
 - **majeur** (**1**.0.0) : la version jugée stable après plusieurs semaines d'usage réel.
 
-## [0.42.0] – à publier
+## [0.42.0] – 2026-12-27
 
 **Vos données : combien de temps elles sont gardées, les télécharger, tout effacer.** Un bloc SQL à lancer : « v0.42.0 », en fin de `supabase/schema.sql`
 (il n'efface rien quand on le lance).
@@ -20,7 +20,7 @@ Numérotation : `MAJEUR.MINEUR.CORRECTIF` (ex. 0.2.1).
 - **Synchro** : la famille des identifiants EcoleDirecte du PC est notée une fois pour toutes ; si elle s'en va, ils ne servent jamais à une autre.
 - Tests : `tests/menage.sql` et `tests/recette_donnees.py` (nouveaux).
 
-## [0.41.1] – à publier
+## [0.41.1] – 2026-12-27
 
 **La question de sécurité EcoleDirecte n'est plus lisible depuis l'appli.** Un bloc SQL à lancer : « v0.41.1 », en fin de `supabase/schema.sql`.
 - La question et sa réponse étaient gardées en clair, et tout appareil connecté de la famille pouvait les lire. Seule la synchro y a accès maintenant.
