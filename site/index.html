@@ -662,9 +662,6 @@ a{color:var(--childfg,var(--child))}
 /* ===== 0.13.0 : conseils pour les parents ===== */
 .ptip{display:flex;flex-direction:column;gap:2px;background:#F1EFEA;border-left:4px solid var(--lagon,#0E5E6F);border-radius:12px;padding:10px 14px;margin-top:14px;font-size:.9rem}
 .ptip b{font-family:'Unbounded',sans-serif;font-size:.86rem}
-.ptips-all{margin-top:12px}
-.ptips-all summary{cursor:pointer;font-weight:700;color:#B83E25;min-height:44px;display:flex;align-items:center}
-.ptips-all .tips-grid{margin-top:8px}
 /* ===== 0.14.0 : code parent ===== */
 .lockwrap{max-width:440px;margin:24px auto}
 .lockcard{text-align:center}
@@ -1238,9 +1235,16 @@ details.xl.lo{display:block;padding:0}
 .conseils .tips-one{padding:var(--sp-1) var(--sp-4)}
 .tips-one .lo>summary .al-t{white-space:normal;line-height:1.35}
 .tips-one .lo-body{border-left-color:#9CC9C2}
-.ptips-all .tips-one summary{color:var(--ink)}.tips-one .al-t small{font-weight:400}
+.tips-one .al-t small{font-weight:400}
 .conseils .tip-all{align-self:center;min-height:44px}
 .tipbox .tip-more{align-self:flex-start;min-height:44px;padding:0;text-align:left}
+/* 0.47.0 : conseils pour les parents */
+a.pline.ptips-go{min-height:64px;padding:var(--sp-1) var(--sp-3);margin:0 0 var(--sp-3)}
+.ptips-go .al-t{white-space:normal;line-height:1.35}
+.par-tips .tip-day small{font-style:italic}
+.tip-livre{color:var(--muted);font-size:var(--fs-s);font-style:italic}
+.par-note{text-align:center;margin:var(--sp-1) 0 0}
+details.ptip>span small{display:block;margin-top:4px;color:var(--muted);font-size:var(--fs-s);font-style:italic}
 .ofocus .otip{width:100%;text-align:left}
 .pm-gear{display:flex}
 .pmenu.gear summary .av{display:none}
@@ -1520,6 +1524,6 @@ button.ocell{cursor:pointer}
 <script src="lib/supabase-2.45.4.min.js" integrity="sha384-GFr3yTh5lJznCbZfpTtXnwboFsxqtTQoeTZCRHhE0579KrRmlCzen5AA8ohaB5ug" crossorigin="anonymous"></script>
 <script src="origami.js?v=0.36.0"></script>
 <script src="textes.js?v=0.45.0"></script>
-<script src="app.js?v=0.46.0"></script>
+<script src="app.js?v=0.47.0"></script>
 </body>
 </html>

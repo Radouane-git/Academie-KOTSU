@@ -5,7 +5,7 @@ from playwright.async_api import async_playwright
 from navigateur import CHROME
 from demo_fixe import sert_demo
 U = next((a for a in sys.argv[1:] if a.startswith("http")), "http://localhost:8765/?demo")
-KEYS = ["accueil","jour","semaine","edt","livres","parcours","equipe","parents","parents-enfants","parents-retours","parents-actions","bilan","conseils","parametres","enfants","ori-jour","ori-semaine","ori-collection"]
+KEYS = ["accueil","jour","semaine","edt","livres","parcours","equipe","parents","parents-enfants","parents-retours","parents-actions","parents-conseils","bilan","conseils","parametres","enfants","ori-jour","ori-semaine","ori-collection"]
 TH = ["controle", "lecon", "devoirs", "lecture", "organisation"]
 R = []
 def ok(n, c, i=""): R.append(("OK " if c else "ÉCHEC ") + n + ("" if c or i == "" else " — " + str(i)))
@@ -93,9 +93,25 @@ async def main():
         ok("Primaire : « C'est fait » reste à l'écran", await pg.evaluate("document.querySelector('[data-fdone0]').getBoundingClientRect().bottom<=innerHeight"))
         await pg.click(".obk"); await pause(pg); await ouvre(pg, "table"); ok("Primaire : rien pour mettre la table", await pg.locator(".otip").count() == 0)
         # ---- 6. parents, visite guidée
-        pg = await page("parents/retours"); await pg.locator(".ptips-all>summary").click(); await pause(pg)
-        for i in (0, 2): await pg.locator(".ptips-all .tl summary").nth(i).click(); await pause(pg)
-        ok("Parents : mêmes titres à ouvrir, un à la fois", await pg.locator(".ptips-all .tl[open]").count() == 1)
+        for ta in ((390, 844), (360, 740), (1366, 900)):
+            pg = await page("parents/conseils", ta); n = f"Parents {ta[0]}×{ta[1]} · "
+            ok(n + "un conseil de la semaine, puis quatre lignes, sans défiler", await pg.locator(".tip-day").count() == 1 and await pg.locator(".tips-th button").count() == 4 and await pg.evaluate(BAS) <= ta[1], await pg.evaluate(BAS))
+            ok(n + "rien ne dépasse, zones de 44 px", await pg.evaluate("document.documentElement.scrollWidth<=innerWidth&&[...document.querySelectorAll('.conseils button')].every(b=>b.getBoundingClientRect().height>=44)"))
+        tous = []
+        for k in ("bloque", "reviser", "parler", "maison"):
+            await pg.evaluate("k=>{location.hash='#parents/conseils/'+k}", k); await pause(pg, 150); l = await pg.evaluate("[...document.querySelectorAll('.tl summary b')].map(x=>x.innerText)"); tous += l
+            ok("Parents : " + k + ", des titres seulement", 2 <= len(l) <= 4 and await pg.locator(".tl[open]").count() == 0, l)
+        ok("Parents : les 11 conseils, un seul endroit chacun", len(tous) == 11 and len(set(tous)) == 11, len(tous))
+        pg = await page("parents/retours"); ok("Parents : une seule entrée, en haut de l'onglet", await pg.locator(".ptips-go").count() == 1 and await pg.evaluate("document.querySelector('.ptips-go').getBoundingClientRect().bottom<innerHeight/2"))
+        await pg.click(".ptips-go"); await pause(pg); await pg.click(".tips-th button >> nth=0"); await pause(pg)
+        for i in (0, 2): await pg.locator(".tl summary").nth(i).click(); await pause(pg)
+        ok("Parents : un seul conseil ouvert, avec son livre", await pg.locator(".tl[open]").count() == 1 and "D’après" in await pg.inner_text(".tl[open] .tip-livre"))
+        await pg.click(".set-back"); await pause(pg); await pg.click(".set-back"); await pause(pg); ok("Parents : retour à la page, puis à l'onglet", await pg.evaluate("location.hash") == "#parents/retours")
+        pg = await page(); await pg.click(".tip-all"); await pause(pg); ok("Depuis Conseils : la page des parents, avec « ← Conseils »", "← Conseils" in await pg.inner_text(".set-back") and await pg.evaluate("location.hash") == "#parents/conseils")
+        await pg.click(".set-back"); await pause(pg); ok("et le retour aux conseils des enfants", await pg.locator(".tips-th button").count() == 5)
+        await pg.evaluate("()=>{KZT.S.lock={h:'x',s:'y'};KZT.render();location.hash='#parents/conseils'}"); await pause(pg)
+        ok("Code parent actif : le code est demandé avant", await pg.locator("#unlockf").count() == 1 and await pg.locator(".par-tips").count() == 0)
+        await pg.evaluate("location.hash='#leo'"); await pause(pg); ok("Aucun conseil de parent chez l'enfant", not [x for x in tous if x in await pg.inner_text("#root")])
         pg = await page(visite=True); await pause(pg, 900); ok("La visite guidée montre le conseil du jour", "conseil du jour" in (await pg.inner_text("body")).lower() and await pg.locator(".tour-pop, #tour, .tour").count() > 0)
         ok("Aucune erreur JavaScript", not errs, errs[:3])
         await b.close()

@@ -5,6 +5,16 @@ Numérotation : `MAJEUR.MINEUR.CORRECTIF` (ex. 0.2.1).
 - **mineur** (0.**2**.0) : une nouveauté (un réglage, un écran, une règle de planning) ;
 - **majeur** (**1**.0.0) : la version jugée stable après plusieurs semaines d'usage réel.
 
+## [0.47.0] – 2026-12-27
+
+**Une page claire pour les conseils aux parents.** Aucun bloc SQL. Les 11 textes ne changent pas.
+- **Page « Conseils pour les parents »** : un conseil de la semaine à lire, puis quatre sujets (« Mon enfant bloque ou se décourage », « Je l'aide à réviser »,
+  « On parle de l'école », « À la maison »). Dans un sujet, des titres seulement ; un toucher ouvre le conseil, avec le nom du livre à la fin.
+- **Plus facile à trouver** : une ligne en haut de Parents → « Retours et conseils », et un lien en bas de l'écran Conseils. Le code parent, s'il est actif,
+  est demandé avant.
+- Les petits conseils glissés dans l'espace Parents sont plus légers : le livre est cité après le texte, plus dans l'étiquette.
+- Tests : `tests/recette_conseils.py` complété.
+
 ## [0.46.0] – 2026-12-27
 
 **Le bon conseil sur chaque mission, et des Conseils plus simples à parcourir.** Aucun bloc SQL.

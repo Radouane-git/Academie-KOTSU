@@ -167,7 +167,7 @@ Depuis la 0.21, quatre onglets (adresses `#parents`, `#parents/enfants`, `#paren
 - **Retours et conseils** :
   - **Retours des professeurs** par enfant : les 3 plus récents, puis « Voir les autres retours » (privé / visible
     par l'enfant, objectif et suivi, message d'origine repliable ; Modifier, En faire un conseil, Supprimer) ;
-  - **Conseils pour les parents** et **Conseils de la famille**.
+  - ligne **Conseils pour les parents**, en haut, qui ouvre leur page (0.47), et **Conseils de la famille**.
 - **Actions** (refonte 0.30.0) : 8 tuiles en 3 groupes titrés, pictogramme au-dessus du mot, 2 colonnes sur téléphone
   et tablette, 4 sur ordinateur : **Ajouter du travail** (« Mission », sur toute la largeur), **Encourager** (Message du
   mentor, Sceau de l'effort, Défi d'équipe, Coup de pouce), **Transmettre** (Retour de professeur, Conseil, Idée de
@@ -215,6 +215,9 @@ Depuis la 0.21, quatre onglets (adresses `#parents`, `#parents/enfants`, `#paren
   ni missions, ni accueil). Conseils par défaut dans le code (`PARENT_TIPS`) + conseils de la famille saisis avec
   « Pour : Les parents » (`tips.child = 'parents'`, `tips.moments` = endroits : general, diff, meth, notes).
   Un conseil s'affiche aussi sous « Points difficiles », « Méthodes de travail » et « Retours des professeurs ».
+  Depuis la 0.47, ils ont leur page, `#parents/conseils` : conseil de la semaine, puis quatre sujets (`/bloque`, `/reviser`, `/parler`, `/maison`, table
+  `PAR_TH`) ; des titres, un seul conseil ouvert à la fois. On y vient par la ligne en haut de « Retours et conseils » ou par le lien en bas de l'écran
+  Conseils ; le code parent est demandé s'il est actif. Un conseil ajouté par la famille va dans le sujet de l'endroit coché (sinon « À la maison »).
 
 ## 4 ter. Code parent (0.14)
 
