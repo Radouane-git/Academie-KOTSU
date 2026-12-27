@@ -5,7 +5,7 @@ Numérotation : `MAJEUR.MINEUR.CORRECTIF` (ex. 0.2.1).
 - **mineur** (0.**2**.0) : une nouveauté (un réglage, un écran, une règle de planning) ;
 - **majeur** (**1**.0.0) : la version jugée stable après plusieurs semaines d'usage réel.
 
-## [0.43.0] – à publier
+## [0.43.0] – 2026-12-27
 
 **Les retours privés des professeurs ne quittent plus la base sans le code parent.** Un bloc SQL à lancer : « v0.43.0 », en fin de `supabase/schema.sql`,
 **après** avoir rouvert l'appli sur chaque appareil.
