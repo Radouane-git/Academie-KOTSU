@@ -35,7 +35,7 @@ Durées et départ d'une famille (0.42), chacun sur une base neuve : `psql -v ON
 Code parent et retours privés (0.43), sur une base arrêtée juste avant le bloc : `python3 tests/base_essai.py essai v0.42.0`, puis
 `psql -v ON_ERROR_STOP=1 essai -f tests/code_parent.sql` ou `python3 tests/recette_code_parent.py essai` (téléphone d'enfant, téléphone de parent, PC partagé).
 
-Présentation à la première connexion (0.44) : `python3 tests/base_essai.py essai`, puis `python3 tests/recette_presentation.py essai` (cinq tailles d'écran,
+Présentation à la première connexion (0.44) : `python3 tests/base_essai.py essai`, puis `python3 tests/recette_presentation.py essai` (huit tailles d'écran,
 clavier, doigt, puis une famille neuve sur la base d'essai).
 
 Préversion : donner son adresse en argument, ex. `python3 tests/recette_parcours.py "http://localhost:8765/preview/?demo"`

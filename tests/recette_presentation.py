@@ -45,7 +45,7 @@ async def main():
             return pg
         T = lambda pg: pg.inner_text("#root")
 
-        for w, h in ((360, 640), (390, 844), (844, 390), (820, 1180), (1366, 900)):
+        for w, h in ((360, 640), (390, 844), (844, 390), (820, 1180), (1180, 820), (1366, 650), (1366, 900), (1920, 1080)):
             pg = await appareil("?demo&neuve", w, h)
             vus, coupes = [], []
             for i in range(5):
@@ -56,6 +56,8 @@ async def main():
                     await pg.click("#pz-go")
             ok(f"{w} × {h} : les cinq écrans, dans l'ordre", all(vus), vus)
             ok(f"{w} × {h} : rien de coupé", not coupes, coupes)
+            place = await pg.evaluate("(()=>{const b=document.querySelector('.pz-box').getBoundingClientRect(),c=document.querySelector('.pz-s.on .pz-sc').getBoundingClientRect(),t=document.querySelector('.pz-s.on h2').getBoundingClientRect();return [b.width>=innerWidth-1&&b.height>=innerHeight-1,t.left>=c.right]})()")
+            ok(f"{w} × {h} : plein écran, {'dessin à côté du texte' if w >= 900 else 'dessin au-dessus du texte'}", place[0] and (h < 561 or place[1] == (w >= 900)), place)   # téléphone couché : pas de dessin
             ok(f"{w} × {h} : dernier écran, plus de « Passer »", not await pg.is_visible("#pz-skip") and await pg.inner_text("#pz-go") == "Ajouter mon premier enfant")
             await pg.context.close()
 

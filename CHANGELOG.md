@@ -10,6 +10,7 @@ Numérotation : `MAJEUR.MINEUR.CORRECTIF` (ex. 0.2.1).
 **Une présentation à la première connexion.** Aucun bloc SQL. Rien ne change pour une famille déjà installée.
 - Une famille qui vient de créer son identifiant voit cinq écrans à faire défiler, en une minute : l'Académie, le chemin du soir, les missions qui se
   rangent, les efforts (origami, grades), le suivi des parents. Le dernier bouton ouvre l'ajout du premier enfant.
+- Trois mises en page : téléphone, tablette, ordinateur (le dessin à gauche, le texte à droite).
 - « Passer » à tout moment ; « Revoir la présentation » sur l'écran d'accueil d'une famille neuve. Doigt, boutons, flèches du clavier et lecteurs d'écran ;
   animations coupées si l'appareil le demande.
 - Pour l'essayer : `?demo&neuve`.
