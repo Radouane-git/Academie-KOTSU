@@ -455,3 +455,119 @@ update public.sync_log set details = details - 'question' - 'choices'
 notify pgrst, 'reload schema';
 commit;
 -- Les réponses déjà gardées sont effacées par la synchro elle-même, dès que le PC est reconnu sans question (0.41.1).
+
+
+-- ============================================================ v0.42.0 : durées de conservation et départ d'une famille
+-- Ce bloc n'efface rien quand on le lance : il ajoute deux colonnes et des fonctions. Il peut être relancé sans risque.
+--   menage()              appelée par la synchro à chaque passage : efface ce qui a dépassé sa durée
+--   effacer_ma_famille()  appelée par l'appli (Paramètres → Vos données), juste après avoir retapé le mot de passe
+--   effacer_famille(nom)  et  depart(nom, date) : pour la personne qui gère l'Académie, ici dans le SQL Editor seulement
+begin;
+
+-- ent : la famille dont ce PC a les identifiants EcoleDirecte. Écrit une fois pour toutes : si elle s'en va, ses identifiants ne servent
+-- jamais à la suivante. depart : jour du départ ; trois mois après, tout est effacé.
+do $$ begin
+  if not exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'families' and column_name = 'ent') then
+    alter table public.families add column ent boolean not null default false;
+    update public.families set ent = true where id = (select id from public.families where not demo order by created_at, id limit 1);
+  end if;
+end $$;
+alter table public.families add column if not exists depart date;
+
+-- Effacer une famille : ses comptes de connexion, puis elle ; toutes ses données partent avec elle (clés étrangères « on delete cascade »)
+create or replace function public.oublier_famille(p_id uuid) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  if p_id is null or exists (select 1 from public.families where id = p_id and demo) then
+    raise exception 'La famille de démonstration ne s''efface pas.';
+  end if;
+  delete from auth.users u using public.family_members m where m.family_id = p_id and u.id = m.user_id;
+  delete from public.families where id = p_id;
+end $$;
+
+-- Depuis l'appli : sa propre famille, et seulement si le mot de passe vient d'être retapé (10 minutes). Vérifié ici, pas dans l'appli.
+create or replace function public.effacer_ma_famille() returns boolean
+language plpgsql security definer set search_path = '' as $$
+declare f uuid := public.current_family(); a jsonb := auth.jwt() -> 'amr';
+begin
+  if f is null then raise exception 'Ce compte n''a pas de famille.'; end if;
+  if jsonb_typeof(a) is distinct from 'array' or not exists (
+    select 1 from jsonb_array_elements(a) x
+    where x ->> 'method' = 'password' and (x ->> 'timestamp')::bigint > extract(epoch from now()) - 600) then
+    raise exception 'Mot de passe à retaper.';
+  end if;
+  perform public.oublier_famille(f);
+  return true;
+end $$;
+
+-- Un appareil resté chez une famille effacée le demande à l'ouverture, pour vider sa copie. Répond seulement oui ou non.
+create or replace function public.famille_existe(f uuid) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from public.families where id = f)
+$$;
+
+-- SQL Editor :  select public.effacer_famille('Famille 2');               tout de suite, sans retour possible
+create or replace function public.effacer_famille(p_name text) returns text
+language plpgsql security definer set search_path = '' as $$
+declare f uuid;
+begin
+  select id into f from public.families where lower(name) = lower(trim(p_name));
+  if f is null then raise exception 'Aucune famille ne s''appelle « % ».', p_name; end if;
+  perform public.oublier_famille(f);
+  return 'Effacée : ' || trim(p_name);
+end $$;
+
+-- SQL Editor :  select public.depart('Famille 2', '2027-06-30');          tout sera effacé trois mois après ; date vide (null) = annuler
+create or replace function public.depart(p_name text, p_date date) returns text
+language plpgsql security definer set search_path = '' as $$
+declare n text;
+begin
+  update public.families set depart = p_date where lower(name) = lower(trim(p_name)) and not demo returning name into n;
+  if n is null then raise exception 'Aucune famille ne s''appelle « % ».', p_name; end if;
+  return case when p_date is null then n || ' : départ annulé, rien ne sera effacé'
+    else n || ' : tout sera effacé le ' || to_char(p_date + interval '3 months', 'DD/MM/YYYY') end;
+end $$;
+
+-- Le ménage. Année scolaire en cours et précédente gardées, le reste effacé à partir du 1er août : le 1er août 2029, ce qui date
+-- d'avant le 1er septembre 2027. Jamais touchés ici : retours de professeurs, livres, sceaux, messages, défis, idées, pliages d'origami.
+create or replace function public.menage(p_jour date default current_date) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare
+  annee int := extract(year from p_jour)::int - case when extract(month from p_jour) >= 8 then 0 else 1 end;
+  limite date := make_date(annee - 2, 9, 1);
+  r jsonb := '{}'; n bigint; f uuid;
+begin
+  delete from public.plans where week_start + 6 < limite;                       -- une semaine à cheval sur la limite reste
+  get diagnostics n = row_count; r := r || jsonb_build_object('plans', n);
+  delete from public.extras where due < limite;
+  get diagnostics n = row_count; r := r || jsonb_build_object('extras', n);
+  delete from public.cancellations where date < limite;
+  get diagnostics n = row_count; r := r || jsonb_build_object('cancellations', n);
+  -- Coches : la date est écrite dans l'identifiant (« enfant|date|… », objectif « goal|retour|lundi »). Une coche sans date reste,
+  -- comme les pliages (« ori|… ») et les défis (« chal|… »), qui sont des souvenirs. Alerte traitée : date de la coche.
+  delete from public.checks where
+    (id ~ '^[^|]+\|\d{4}-\d{2}-\d{2}\|' and split_part(id, '|', 1) not in ('ori', 'chal', 'idea', 'goal') and split_part(id, '|', 2) < limite::text)
+    or (id ~ '^goal\|[^|]+\|\d{4}-\d{2}-\d{2}$' and split_part(id, '|', 3) < limite::text)
+    or (id like 'alerte|%' and updated_at < limite);
+  get diagnostics n = row_count; r := r || jsonb_build_object('checks', n);
+  -- Missions proposées par un enfant : comme les devoirs. Les idées de loisirs restent.
+  delete from public.ideas where kind like 'mission-%' and coalesce(date, created_at::date) < limite;
+  get diagnostics n = row_count; r := r || jsonb_build_object('missions_proposees', n);
+  delete from public.sync_log where ran_at < p_jour - interval '3 months';
+  get diagnostics n = row_count; r := r || jsonb_build_object('sync_log', n);
+  n := 0;
+  for f in select id from public.families where not demo and depart + interval '3 months' <= p_jour loop
+    perform public.oublier_famille(f); n := n + 1;
+  end loop;
+  return r || jsonb_build_object('familles', n, 'limite', limite);
+end $$;
+
+-- Qui peut appeler quoi : l'appli, ses deux fonctions ; la synchro, le ménage ; le reste, le SQL Editor seulement
+revoke all on function public.oublier_famille(uuid), public.effacer_ma_famille(), public.famille_existe(uuid), public.effacer_famille(text),
+  public.depart(text, date), public.menage(date) from public, anon, authenticated, service_role;
+grant execute on function public.effacer_ma_famille() to authenticated;
+grant execute on function public.famille_existe(uuid) to anon, authenticated;
+grant execute on function public.menage(date) to service_role;
+
+notify pgrst, 'reload schema';
+commit;

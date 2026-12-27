@@ -66,6 +66,11 @@ class Supa:
         r = requests.post(f"{self.base}/{table}", headers=h, data=json.dumps(self._a_elle(row), ensure_ascii=False).encode(), timeout=30)
         r.raise_for_status()
 
+    def rpc(self, fonction: str):
+        r = requests.post(f"{self.base}/rpc/{fonction}", headers=self.h, data="{}", timeout=60)
+        r.raise_for_status()
+        return r.json()
+
     def vider(self, table: str):
         """Efface toutes les lignes de cette famille dans une table (jamais celles d'une autre)."""
         q = "created_at=gte.2000-01-01" + (f"&family_id=eq.{self.famille}" if self.famille else "")
@@ -306,34 +311,47 @@ def devoirs_depuis_planning(cfg: dict, existing: dict, extras: list[dict]) -> di
     return out
 
 
-def familles(db: Supa) -> list[tuple[str | None, bool]]:
-    """Les familles de la base (identifiant, famille de démo ?), de la plus ancienne à la plus récente ;
-    [(None, False)] tant que le bloc SQL v0.37.0 n'est pas lancé."""
+def familles(db: Supa) -> list[tuple[str | None, bool, bool]]:
+    """Les familles de la base (identifiant, famille de démo ?, celle des identifiants EcoleDirecte de ce PC ?), de la plus ancienne
+    à la plus récente ; [(None, False, True)] tant que le bloc SQL v0.37.0 n'est pas lancé."""
     try:
-        rows = db.get("families", "select=id,demo&order=created_at,id")
+        rows = db.get("families", "select=*&order=created_at,id")
     except requests.HTTPError as e:
         if e.response is not None and e.response.status_code == 404:   # table absente ; toute autre erreur arrête la synchro
-            return [(None, False)]
+            return [(None, False, True)]
         raise
-    return [(r["id"], bool(r["demo"])) for r in rows]
+    # avant le bloc SQL v0.42.0 : la plus ancienne. Après : la famille marquée « ent », et aucune autre si elle est partie.
+    aine = next((r["id"] for r in rows if not r["demo"]), None)
+    return [(r["id"], bool(r["demo"]), bool(r["ent"]) if "ent" in r else r["id"] == aine) for r in rows]
+
+
+def menage(db: Supa) -> None:
+    """Efface ce qui a dépassé sa durée de conservation (règles : fonction « menage » de schema.sql). Ne fait jamais échouer la synchro."""
+    try:
+        r = db.rpc("menage")
+        n = sum(v for k, v in r.items() if k != "limite")
+        if n:
+            print(f"Ménage : {n} ligne(s) anciennes effacées.")
+    except Exception as e:  # noqa: BLE001 : fonction absente (bloc SQL pas encore lancé) ou base occupée, on réessaiera
+        print(f"Ménage non fait ({type(e).__name__}) : bloc SQL v0.42.0 à lancer ?")
 
 
 def main() -> int:
     """Une famille après l'autre : un échec chez l'une n'arrête pas les autres.
-    Les identifiants EcoleDirecte de ce PC servent à une seule famille : ED_FAMILY, sinon la plus ancienne (jamais la famille de démo).
+    Les identifiants EcoleDirecte de ce PC servent à une seule famille : ED_FAMILY, sinon la famille marquée « ent » (jamais la famille de démo).
     Elle passe en dernier, car sa synchro peut attendre une réponse dans la fenêtre."""
     db = Supa(os.environ["SUPABASE_URL"], os.environ["SUPABASE_SERVICE_KEY"])
     toutes = familles(db)
-    vraies = [f for f, demo in toutes if not demo]
+    vraies = [f for f, demo, _ in toutes if not demo]
     if not vraies:
         print("Aucune famille dans la base.")
         return 1
-    a_acces = os.environ.get("ED_FAMILY") or vraies[0]
-    if a_acces not in vraies:
+    a_acces = os.environ.get("ED_FAMILY") or next((f for f, demo, ent in toutes if ent and not demo), "aucune")
+    if a_acces not in vraies and a_acces != "aucune":
         print("ED_FAMILY ne correspond à aucune famille de la base.")
         return 1
     codes = []
-    for i, (f, demo) in enumerate(sorted(toutes, key=lambda x: x[0] == a_acces), 1):
+    for i, (f, demo, _) in enumerate(sorted(toutes, key=lambda x: x[0] == a_acces), 1):
         if len(toutes) > 1:
             print(f"--- Synchro {i} sur {len(toutes)}" + (" (démo)" if demo else ""))
         fdb = db.pour(f)
@@ -349,6 +367,7 @@ def main() -> int:
         except Exception as e:  # noqa: BLE001 : la famille suivante doit passer quand même
             log(fdb, "error", f"Planning non recalculé ({type(e).__name__}).", {"trace": _trace()})
             codes.append(1)
+    menage(db)
     return max(codes)
 
 

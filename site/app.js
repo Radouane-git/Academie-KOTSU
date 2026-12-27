@@ -59,7 +59,7 @@ function renomme(st,copie){var ks=[];try{for(var i=0;i<st.length;i++)ks.push(st.
    if(!copie&&st.getItem(n)===v)st.removeItem(k);}catch(e){}});}
 ["localStorage","sessionStorage"].forEach(function(s){try{renomme(window[s],/\/preview\//.test(location.pathname));}catch(e){}});
 function lsGet(k){try{return localStorage.getItem(k);}catch(e){return null;}}
-function lsSet(k,v){try{localStorage.setItem(k,v);}catch(e){}}
+function lsSet(k,v){if(S.gone)return;try{localStorage.setItem(k,v);}catch(e){}}
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
 function iso(d){var z=new Date(d.getTime()-d.getTimezoneOffset()*60000);return z.toISOString().slice(0,10);}
 var TODAY = iso(new Date());
@@ -223,7 +223,7 @@ function loadAll(){
   S.extras=r[3].data||[];S.sync=r[4].data[0]||null;
   S.offline=null;S.vide=false;
   if(!S.fam){return sb.rpc("current_family").then(function(q){   /* réglages absents : famille toute neuve, ou compte sans famille ? */
-   if(!q.error&&!q.data){noFamily();return;}
+   if(!q.error&&!q.data){famGone().then(function(g){if(g)sortir(renderGone);else noFamily();});return;}
    if(!q.error){S.vide=true;S.fam={children:[]};}
    start();});}
   flushQueue().then(function(n){if(n>0)refreshChecks();});
@@ -250,7 +250,7 @@ function selectChecks(){
  return selectAll("checks","id,difficulty,method,minutes").then(function(r){if(!r.error){S.methMissing=false;S.diffMissing=false;return r;}S.methMissing=true;
   return selectAll("checks","id,difficulty").then(function(r2){if(!r2.error){S.diffMissing=false;return r2;}S.diffMissing=true;return selectAll("checks","id");});});}
 function readChecks(rows){S.done={};S.diff={};S.meth={};(rows||[]).forEach(function(x){S.done[x.id]=1;if(x.difficulty)S.diff[x.id]=x.difficulty;if(x.method||x.minutes)S.meth[x.id]={m:(x.method||"").split(",").filter(Boolean),min:x.minutes||null};});}
-function refreshChecks(){if(S.offline||!sb)return;var began=Date.now();selectChecks().then(function(r){if(!r.error){readChecks(r.data);Object.keys(TOUCHED).forEach(function(id){var m=TOUCHED[id];if(m.end!==null&&m.end<began)return;if(m.v)S.done[id]=1;else{delete S.done[id];delete S.diff[id];}});queueGet().forEach(function(q){if(q.v)S.done[q.id]=1;else delete S.done[q.id];});softRender();saveSnap();}});}
+function refreshChecks(){if(S.offline||S.gone||!sb)return;var began=Date.now();selectChecks().then(function(r){if(!r.error){readChecks(r.data);Object.keys(TOUCHED).forEach(function(id){var m=TOUCHED[id];if(m.end!==null&&m.end<began)return;if(m.v)S.done[id]=1;else{delete S.done[id];delete S.diff[id];}});queueGet().forEach(function(q){if(q.v)S.done[q.id]=1;else delete S.done[q.id];});softRender();saveSnap();}});}
 function softRender(){var a=document.activeElement;if(a&&root.contains(a)&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)&&!a.classList.contains("chk"))return;var y=window.scrollY;render();if(Math.abs(window.scrollY-y)>1)window.scrollTo(0,y);}
 
 /* ------------------------------------------------------------ sauvegarde (0.17) */
@@ -276,18 +276,21 @@ function bkOpen(f,pw){var p=f.protege,n=+p.tours;if(!(n>0&&n<=5e6))return Promis
 /* identifiant caché : le gestionnaire de mots de passe range celui-ci à part, sans toucher à celui de la famille */
 function bkPw(id,lab,ac,help){return '<label for="'+id+'">'+lab+'<input id="'+id+'" type="password" autocomplete="'+ac+'" required'+(ac==="new-password"?' minlength="'+BK_MIN+'"':'')+'>'+(help?'<small>'+help+'</small>':'')+'</label>';}
 function bkUser(){return '<input class="sr-only" type="text" autocomplete="username" value="'+BK_ID+'" readonly tabindex="-1" aria-hidden="true">';}
-function doBackup(pw){
- var fin=function(d){bkSeal(d,pw).then(function(f){bkSave(f,d);},function(e){flash("backup","Sauvegarde impossible : "+(e&&e.message||"erreur inconnue")+".",true);});};
- var bkSave=function(f,d){var blob=new Blob([JSON.stringify(f)],{type:"application/json"});var a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="kotsu-sauvegarde-"+TODAY+".json";document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove();},1000);
-  var n=0;Object.keys(d.tables).forEach(function(k){n+=d.tables[k].length;});bkMark("Sauvegarde téléchargée et protégée : "+d.plans.length+" semaines et "+n+" lignes de données.");};
- if(DEMO||S.offline){var ck={};Object.keys(S.done).forEach(function(k){ck[k]=1;});fin({format:"kotsu-sauvegarde",version:1,at:new Date().toISOString(),settings:{famille:S.fam},plans:S.plans,checks:ck,tables:{extras:S.extras,ideas:S.ideas,stamps:S.stamps,books:S.books,teacher_notes:S.notes,tips:S.tips,reading:S.reading||[]}});return;}
- flash("backup","Préparation de la sauvegarde…");
- Promise.all([sb.from("settings").select("*"),sb.from("plans").select("*")].concat(BK_TABLES.map(function(t){return selectAll(t);}))).then(function(r){
-  if(r[0].error||r[1].error){flash("backup","Erreur : "+(r[0].error||r[1].error).message,true);return;}
+function dlFile(txt,type,name){var a=document.createElement("a");a.href=URL.createObjectURL(new Blob([txt],{type:type}));a.download=name;document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove();},1000);}
+function sansFam(x){var o={};for(var k in x)if(k!=="family_id")o[k]=x[k];return o;}
+/* toutes les données de la famille, relues dans la base (démo et hors ligne : ce que l'appareil a) */
+function bkData(){
+ if(DEMO||S.offline){var ck={};Object.keys(S.done).forEach(function(k){ck[k]=1;});return Promise.resolve({format:"kotsu-sauvegarde",version:1,at:new Date().toISOString(),settings:{famille:S.fam},plans:S.plans,checks:ck,tables:{extras:S.extras,ideas:S.ideas,stamps:S.stamps,books:S.books,teacher_notes:S.notes,tips:S.tips,reading:S.reading||[]}});}
+ return Promise.all([sb.from("settings").select("*"),sb.from("plans").select("*")].concat(BK_TABLES.map(function(t){return selectAll(t);}))).then(function(r){
+  if(r[0].error||r[1].error)throw new Error((r[0].error||r[1].error).message);
   var set={};r[0].data.forEach(function(x){set[x.key]=x.value;});var tb={},ck={};
   BK_TABLES.forEach(function(t,i){var x=r[i+2];tb[t]=x.error?[]:(x.data||[]);});
   tb.checks.forEach(function(x){ck[x.id]=1;});
-  fin({format:"kotsu-sauvegarde",version:1,at:new Date().toISOString(),settings:set,plans:r[1].data,checks:ck,tables:tb});
+  return {format:"kotsu-sauvegarde",version:1,at:new Date().toISOString(),settings:set,plans:r[1].data,checks:ck,tables:tb};});}
+function doBackup(pw){
+ if(!DEMO&&!S.offline)flash("backup","Préparation de la sauvegarde…");
+ bkData().then(function(d){return bkSeal(d,pw).then(function(f){dlFile(JSON.stringify(f),"application/json","kotsu-sauvegarde-"+TODAY+".json");
+  var n=0;Object.keys(d.tables).forEach(function(k){n+=d.tables[k].length;});bkMark("Sauvegarde téléchargée et protégée : "+d.plans.length+" semaines et "+n+" lignes de données.");},function(e){flash("backup","Sauvegarde impossible : "+(e&&e.message||"erreur inconnue")+".",true);});
  }).catch(function(e){flash("backup","Erreur : "+e.message,true);});}
 
 /* 0.40.0 : confirmation d'un formulaire de Parents, fixée en haut de l'écran. acts : [[texte, attributs]] ; sans bouton, elle part au bout de 6 secondes. */
@@ -302,7 +305,7 @@ function showLine(k){var d=[].filter.call(root.querySelectorAll("details[data-mo
 
 /* ------------------------------------------------------------ hors ligne (0.17) */
 var SNAP="kotsu-snap",QUEUE="kotsu-queue";
-function saveSnap(){if(DEMO||S.offline)return;try{var ck=Object.keys(S.done).map(function(id){var r={id:id};if(S.diff[id])r.difficulty=S.diff[id];if(S.meth[id]){r.method=S.meth[id].m.join(",");r.minutes=S.meth[id].min;}return r;});
+function saveSnap(){if(DEMO||S.offline||S.gone)return;try{var ck=Object.keys(S.done).map(function(id){var r={id:id};if(S.diff[id])r.difficulty=S.diff[id];if(S.meth[id]){r.method=S.meth[id].m.join(",");r.minutes=S.meth[id].min;}return r;});
  localStorage.setItem(SNAP,JSON.stringify({at:new Date().toISOString(),fam:S.fam,lock:S.lock,lastBk:S.lastBk,plans:S.plans,checks:ck,extras:S.extras,sync:S.sync,syncOk:S.syncOk||null,ideas:S.ideas,stamps:S.stamps,sensei:S.sensei,books:S.books,cancels:S.cancels,notes:S.notes,tips:S.tips,reading:S.reading}));}catch(e){}}
 function loadSnap(){var d=null;try{d=JSON.parse(localStorage.getItem(SNAP)||"null");}catch(e){}if(!d||!d.plans)return false;
  S.fam=d.fam;S.lock=d.lock||null;S.lastBk=d.lastBk||null;S.plans=d.plans;readChecks(d.checks);S.extras=d.extras||[];S.sync=d.sync||null;S.syncOk=d.syncOk||null;S.ideas=d.ideas||[];S.stamps=d.stamps||[];S.sensei=d.sensei||[];S.books=d.books||[];S.cancels=d.cancels||[];S.notes=d.notes||[];S.tips=d.tips||[];S.reading=d.reading||[];
@@ -310,7 +313,7 @@ function loadSnap(){var d=null;try{d=JSON.parse(localStorage.getItem(SNAP)||"nul
  S.offline=d.at;rLoad();return true;}
 function goOffline(){if(!loadSnap())return false;start();return true;}
 function queueGet(){try{return JSON.parse(localStorage.getItem(QUEUE)||"[]");}catch(e){return [];}}
-function queuePush(id,v){var q=queueGet().filter(function(x){return x.id!==id;});q.push({id:id,v:v?1:0});try{localStorage.setItem(QUEUE,JSON.stringify(q));}catch(e){}}
+function queuePush(id,v){if(S.gone)return;var q=queueGet().filter(function(x){return x.id!==id;});q.push({id:id,v:v?1:0});try{localStorage.setItem(QUEUE,JSON.stringify(q));}catch(e){}}
 function flushQueue(){var q=queueGet();if(!q.length||!sb)return Promise.resolve(0);
  return q.reduce(function(pr,x){return pr.then(function(){return (x.v?sb.from("checks").upsert({id:x.id,done:true,updated_at:new Date().toISOString()}):sb.from("checks").delete().eq("id",x.id)).then(function(r){if(r.error)throw r.error;});});},Promise.resolve())
   .then(function(){try{localStorage.removeItem(QUEUE);}catch(e){}return q.length;}).catch(function(){return -1;});}
@@ -1263,7 +1266,7 @@ var TOURS={
  "ori-collection":[[".ocol","Ta collection","Un pliage par jour fini. Les gris sont encore à trouver."],[".odots","Cinq couleurs","Chaque pliage existe en cinq couleurs. Avec les cinq, tu gagnes le doré."]],
  bilan:[[".bilan-kid","Une carte par enfant","Les missions faites par catégorie, et quelques points proposés pour en parler ensemble."],[".bk-more","Le détail","Missions pas cochées, missions difficiles, méthodes, fiertés, semaine prochaine."],[".sunday","Préparer la semaine","Cinq gestes à cocher le dimanche, en famille."]],
  enfants:[[".kidrow","Vos enfants","Touchez un prénom pour changer sa classe, la source de ses devoirs, son coucher ou sa couleur."],[".kidrow~.kadd","Ajouter un enfant","Trois petites étapes : qui, ses devoirs, ses soirées. Vos réponses restent sur cet appareil si vous vous arrêtez en route."],[".kl-row","Sa classe","Elle décide des règles du planning et de l’écran : l’atelier d’origami du CP au CM2, puis l’écran des grands."],[".srcs","Ses devoirs","EcoleDirecte est lu par le PC de la maison. Sans ENT, c’est vous qui ajoutez les missions, et vous indiquez ses heures d’école."],[".pri-min","Durée des devoirs","Au plus par soir. Si vous en prévoyez davantage, une alerte apparaît dans Parents → Semaine."],[".pri-uni","Son atelier","Qui coche, la couleur de son papier et, à partir du CM1, le choix de l’écran des grands."],[".karchb","Archiver","Le profil disparaît du menu, mais rien n’est effacé : vous pourrez le remettre depuis la liste."]],
- parametres:[[".setgrp","Vos réglages","Sous chaque titre, l’état du réglage. Touchez une ligne pour l’ouvrir ; « ← Paramètres » ou le retour du téléphone ramène ici."],["[data-rgo$='/enfants']","Enfants","Ajouter un enfant, changer sa classe ou archiver son profil."],["[data-rgo$='/code']","Code parent","Protégez l’espace Parents et les Paramètres des curieux."],["[data-rgo$='/couleurs']","Gardé tout seul","Couleurs, vacances et météo : un choix est gardé dès que vous le touchez. Seuls le code parent et la remise d’une sauvegarde demandent un bouton."],["[data-rgo$='/sauvegarde']","Sauvegarde","À faire une fois par trimestre. Le fichier est protégé par un mot de passe que vous choisissez : notez-le. La date de la dernière est affichée ici, et un rappel apparaît dans Parents → Semaine au bout de 3 mois."]]};
+ parametres:[[".setgrp","Vos réglages","Sous chaque titre, l’état du réglage. Touchez une ligne pour l’ouvrir ; « ← Paramètres » ou le retour du téléphone ramène ici."],["[data-rgo$='/enfants']","Enfants","Ajouter un enfant, changer sa classe ou archiver son profil."],["[data-rgo$='/code']","Code parent","Protégez l’espace Parents et les Paramètres des curieux."],["[data-rgo$='/couleurs']","Gardé tout seul","Couleurs, vacances et météo : un choix est gardé dès que vous le touchez. Seuls le code parent et la remise d’une sauvegarde demandent un bouton."],["[data-rgo$='/sauvegarde']","Sauvegarde","À faire une fois par trimestre. Le fichier est protégé par un mot de passe que vous choisissez : notez-le. La date de la dernière est affichée ici, et un rappel apparaît dans Parents → Semaine au bout de 3 mois."],["[data-rgo$='/donnees']","Vos données","Combien de temps elles sont gardées, un fichier pour tout lire, et de quoi tout effacer si vous partez."]]};
 function tourKey(){var v=curView();if(child(v))return (isOri(child(v))?"ori-":"")+curSection();if(v==="parents"&&(location.hash||"").split("/")[1]==="bilan")return "bilan";if(v==="parents"&&pTab()!=="semaine")return "parents-"+pTab();if(v==="parametres"&&setKey()==="enfants")return "enfants";return v;}
 function tourFind(sel){var el=null;
  if(sel.indexOf("h2=")===0){var t=sel.slice(3);[].slice.call(document.querySelectorAll("#root h2")).some(function(h){if(h.textContent.indexOf(t)===0){el=h.closest(".card")||h;return true;}});}
@@ -1312,7 +1315,7 @@ function renderTipsParents(){
 function footer(){var v=curView();return '<footer class="foot">'+syncLine()+(v==="accueil"||v==="conseils"?'':'<a href="#conseils">Conseils</a>')+(VERSION?'<span class="ver">Version '+VERSION+'</span>':'')+'</footer>';}
 function barH(){var b=root.querySelector(".topbar");if(b)root.style.setProperty("--barh",b.offsetHeight+"px");}
 window.addEventListener("resize",barH);
-function render(){
+function render(){if(S.gone)return;
  document.body.classList.toggle("ori-bg",!!S.fam&&isOri(child(curView())));
  /* une ligne qu’on vient d’ouvrir le reste, même si l’écran se redessine au même instant (0.33.0) */
  [].forEach.call(root.querySelectorAll("details[data-more]"),function(d){S.open=S.open||{};S.open[d.getAttribute("data-more")]=d.open;});
@@ -1758,7 +1761,7 @@ function renderParents(noFam){
  return h+'</div>';
 }
 /* 0.34.0 : une liste avec l'état de chaque rubrique ; chaque rubrique en plein écran, à son adresse (#parametres/…). */
-var SETS=[["La famille",[["enfants","Enfants"],["code","Code parent"],["couleurs","Couleurs de héros"]]],["Le planning",[["vacances","Vacances et activités"],["meteo","Météo du lendemain"]]],["L’appareil et les données",[["appareil","Installer sur un appareil"],["sauvegarde","Sauvegarde"],["avance","Réglages (avancé)"]]]];
+var SETS=[["La famille",[["enfants","Enfants"],["code","Code parent"],["couleurs","Couleurs de héros"]]],["Le planning",[["vacances","Vacances et activités"],["meteo","Météo du lendemain"]]],["L’appareil et les données",[["appareil","Installer sur un appareil"],["sauvegarde","Sauvegarde"],["donnees","Vos données"],["avance","Réglages (avancé)"]]]];
 function setKey(){var k=(location.hash||"").replace("#","").split("/");if(k[0]!=="parametres"||!k[1]||(k[1]==="avance"&&DEMO))return "";return SETS.some(function(g){return g[1].some(function(x){return x[0]===k[1];});})?k[1]:"";}
 function longDate(s){return fmtDate(String(s).slice(0,10),{day:"numeric",month:"long",year:"numeric"});}
 function setState(k){
@@ -1769,6 +1772,7 @@ function setState(k){
  if(k==="meteo"){var m=wxConf();return m?(m.label||"Réglée"):"Non réglée";}
  if(k==="appareil")return S.standalone?"Déjà installée sur cet appareil":"Téléphone, tablette ou ordinateur";
  if(k==="sauvegarde")return S.lastBk?"Dernière : "+longDate(S.lastBk):"Dernière : aucune notée pour l’instant";
+ if(k==="donnees")return "Durées, télécharger, effacer";
  return "Pour les cas particuliers";}
 function setTop(title){return '<section class="hero set-hero" style="background-color:#3A4250;color:#fff">'+goBtn("set-back","#parametres","← Paramètres",{back:1})+'<h1>'+title+'</h1></section>';}
 function renderSettings(noFam){
@@ -1787,6 +1791,7 @@ function renderSettings(noFam){
  else if(k==="meteo")h+=sstHtml(k)+wxForm();
  else if(k==="appareil")h+='<section class="card">'+installHtml()+'</section>';
  else if(k==="sauvegarde")h+=backupHtml();
+ else if(k==="donnees")h+=dataHtml();
  else h+='<form class="card f" id="settings"><p>Enfants, activités, heures de coucher, tâches récurrentes. Format JSON : modifiez avec précaution. Ici, rien n’est gardé sans le bouton.</p><label for="set-json">Réglages<textarea id="set-json" spellcheck="false" style="min-height:220px;font-family:ui-monospace,monospace;font-size:.875rem">'+esc(JSON.stringify(S.fam,null,2))+'</textarea></label><button class="btn" type="submit">Enregistrer les réglages</button>'+msgHtml("settings")+'</form>';
  return h+'</div>';
 }
@@ -1873,13 +1878,95 @@ function impUnlock(){var im=S.imp;if(!im||!im.lock||im.busy)return;var pw=val("i
  bkOpen(im.lock,pw).then(function(d){if(S.imp===im)impShow(d,im.name);},function(){if(S.imp!==im)return;im.busy=false;flash("import","Mot de passe faux, ou fichier abîmé : rien n’a été changé.",true);var i=document.getElementById("imp-pw");if(i)i.focus();});}
 function impWrite(){var im=S.imp;if(!im||!im.d||im.busy)return;var d=im.d;
  if(DEMO){S.imp=null;flash("import","Mode démo : rien n’a été écrit.",true);return;}
- im.busy=true;render();var sansFam=function(x){var o={};for(var k in x)if(k!=="family_id")o[k]=x[k];return o;};var jobs=[],tb=d.tables||{},ids=Object.keys(d.checks||{});
+ im.busy=true;render();var jobs=[],tb=d.tables||{},ids=Object.keys(d.checks||{});
  /* ni le code parent (un ancien code oublié fermerait l'espace), ni la date de la dernière sauvegarde */
  if(d.settings)Object.keys(d.settings).forEach(function(k){if(k!=="parent_lock"&&k!=="derniere_sauvegarde")jobs.push(sb.from("settings").upsert({key:k,value:d.settings[k]}));});
  if(d.plans&&d.plans.length)jobs.push(sb.from("plans").upsert(d.plans.map(sansFam)));
  if(!(tb.checks&&tb.checks.length))for(var i=0;i<ids.length;i+=400)jobs.push(sb.from("checks").upsert(ids.slice(i,i+400).map(function(id){return {id:id,done:true};})));
  Object.keys(tb).forEach(function(t){if(BK_TABLES.indexOf(t)<0)return;var rows=tb[t]||[];for(var j=0;j<rows.length;j+=400)jobs.push(sb.from(t).upsert(rows.slice(j,j+400).map(sansFam)));});
  Promise.all(jobs).then(function(rs){S.imp=null;var bad=rs.filter(function(r){return r.error;})[0];if(bad)flash("import","Une partie n’a pas pu être remise : "+bad.error.message,true);else{flash("import","Sauvegarde remise.");loadAll();}},function(e){S.imp=null;flash("import","Une partie n’a pas pu être remise : "+e.message,true);});}
+/* ------------------------------------------------------------ vos données (0.42.0) : durées, télécharger pour lire, départ d'une famille */
+var ERASE_SQL="Il manque une mise à jour de la base : la personne qui gère l’Académie doit lancer le bloc SQL « v0.42.0 ».";
+function dataHtml(){var l=function(t,x){return '<li><b>'+t+'</b><span>'+x+'</span></li>';};
+ return '<section class="card"><h2>Télécharger vos données</h2><p>Un fichier à ouvrir dans un navigateur, pour tout lire ou l’imprimer.</p><p>Il n’est pas protégé par un mot de passe : gardez-le dans un endroit privé. Pour pouvoir remettre vos données dans l’Académie, faites plutôt une sauvegarde.</p><div class="btnrow data-row"><button class="btn" type="button" data-act="data-dl">Télécharger mes données</button>'+goBtn("btn sec","#parametres/sauvegarde","Faire une sauvegarde")+'</div>'+msgHtml("data")+'</section>'
+  +'<section class="card"><h2>Combien de temps elles sont gardées</h2><ul class="keep">'
+  +l("Plannings, devoirs, coches, cours annulés","L’année scolaire en cours et celle d’avant. Le reste est effacé chaque année, en août.")
+  +l("Retours de professeurs","Toute la scolarité. Vous pouvez en effacer un à tout moment.")
+  +l("Livres, sceaux, messages, défis, pliages","Jusqu’à votre départ : ce sont des souvenirs.")
+  +l("Journal de la synchro","Trois mois.")
+  +l("Après votre départ","Tout est effacé, au plus tard trois mois après.")+'</ul></section>'
+  +moreBox("erase","pline","Effacer notre famille",'<div class="pl-body f"><p>Pour quitter l’Académie : vos données et vos comptes de connexion sont effacés tout de suite, <b>sans retour possible</b>. Vos autres appareils se vident à leur prochaine ouverture avec internet.</p><p>Les fichiers que vous avez téléchargés restent chez vous.</p>'
+   +'<form class="f" id="erasef"><label for="er-pw">Mot de passe familial<input id="er-pw" type="password" autocomplete="current-password" required></label><button class="btn sec conf-yes" type="submit" id="er-go"'+(S.erBusy?" disabled":"")+'>'+(S.erBusy?"Un instant…":"Effacer notre famille")+'</button></form>'+msgHtml("erase")+'</div>');}
+/* Le fichier à lire : une page autonome, sans rien aller chercher sur internet */
+function dataPage(d,id){
+ var nom=function(x){var c=child(x);return c?c.name:x==="tous"?"Tous":x;},jour=function(x){return x?fmtDate(String(x).slice(0,10),{day:"numeric",month:"long",year:"numeric"}):"";},on=function(x){return x===true?"Oui":x===false?"Non":x;},
+  JS=["","lundi","mardi","mercredi","jeudi","vendredi","samedi","dimanche"],
+  /* une valeur en clair : liste = une ligne par élément, objet = ses valeurs à la suite */
+  dit=function(v){return v==null?"":Array.isArray(v)?v.map(function(x){return "• "+dit(x);}).join("\n"):typeof v==="object"?Object.keys(v).map(function(k){return dit(v[k]);}).filter(Boolean).join(" · "):v===true?"oui":v===false?"":String(v);},
+  js=function(o){return o&&typeof o==="object"?Object.keys(o).map(function(k){var x=dit(o[k]);return x?(NK[k]||k)+" : "+(x.indexOf("•")===0?"\n":"")+x:"";}).filter(Boolean).join("\n"):o;},
+  NK={epoque:"Époque",narrateur:"Narrateur",persos:"Personnages",lieux:"Lieux",chapitres:"Chapitres",passages:"Passages"},
+  lig=function(o,l){return l.map(function(x){var v=o[x[0]];if(v==null||v===""||(Array.isArray(v)&&!v.length))return "";return '<tr><th>'+x[1]+'</th><td>'+esc(x[2]?x[2](v):dit(v))+'</td></tr>';}).join("");},
+  act=function(l){return l.map(function(a){return "• "+[(JS[a.wd||a.due_wd]||"")+(a.start?" "+a.start+(a.end?"–"+a.end:""):""),a.label||a.text].filter(Boolean).join(" · ")+(a.vacances?" (aussi pendant les vacances)":"");}).join("\n");},
+  ENF=[["meta","Âge et classe"],["bedtime","Coucher"],["bedtime_sport","Coucher les soirs de sport"],["commute_min","Trajet (minutes)"],["activities","Activités",act],["recurring","Tâches de chaque semaine",act],["school_fallback","Heures d’école",function(v){return Object.keys(v).map(function(k){return "• "+JS[+k]+" "+(v[k]||[]).join("–");}).join("\n");}],["source","Devoirs",function(v){return v==="aucun"?"ajoutés à la main":v;}],["ed_same_as","Même classe que",nom],["max_min","Devoirs par soir, au plus (minutes)"],["theme","Couleur de héros"],["paper","Couleur du papier"],["added","Ajouté le",jour],["archived","Archivé le",jour]],
+  FAM=[["dinner","Dîner"],["chores","Corvées"],["zone_vacances","Zone de vacances"],["meteo","Lieu pour la météo"],["parents_theme","Couleur des parents"]];
+ var E=["child","Enfant",nom],T=[
+  ["extras","Missions ajoutées",[E,["due","Jour prévu",function(x,r){return jour(xDoDay(r));}],["subject","Matière"],["text","Consigne"]]],
+  ["teacher_notes","Retours de professeurs",[E,["date","Date",jour],["subject","Matière"],["teacher","Professeur"],["original","Message d’origine"],["kid_strengths","Points forts"],["kid_expect","Ce qui est attendu"],["kid_next","Prochaine étape"],["goal","Objectif"],["shared","Montré à l’enfant",on]]],
+  ["books","Livres lus",[E,["title","Titre"],["author","Auteur"],["pages","Pages"],["finished","Fini le",jour]]],
+  ["reading","Carnets de lecture",[E,["title","Titre"],["author","Auteur"],["started","Commencé le",jour],["notes","Carnet",js],["sheet","Fiche",js]]],
+  ["stamps","Sceaux",[E,["title","Titre"],["note","Raison"],["message","Message"],["date","Date",jour]]],
+  ["sensei_messages","Messages du mentor",[E,["text","Message"],["created_at","Date",jour]]],
+  ["challenges","Défis d’équipe",[["title","Titre"],["detail","Détail"],["due","Échéance",jour],["reward","Récompense"]]],
+  ["ideas","Idées et missions proposées",[E,["title","Titre"],["detail","Détail"],["date","Date",jour],["proposed_by","Proposée par",nom],["mentor_note","Mot du parent"]]],
+  ["tips","Conseils de la famille",[["title","Titre"],["body","Texte"],["source","Source"],["subject","Matière"]]],
+  ["cancellations","Cours annulés",[E,["date","Date",jour],["subject","Matière"],["start","Heure"],["reason","Raison"]]],
+  ["checks","Coches",[["id","Mission cochée"],["difficulty","Difficulté (1 à 5)"],["method","Méthode"],["minutes","Minutes"],["updated_at","Cochée le",jour]]],
+  ["sync_log","Journal de la synchro",[["ran_at","Date",jour],["status","État"],["message","Message"]]]];
+ var sec=function(t,n,h){return '<details><summary>'+esc(t)+(n==null?'':' <small>('+n+')</small>')+'</summary>'+h+'</details>';},
+  tab=function(cols,rows){return '<div class="t"><table><thead><tr>'+cols.map(function(c){return '<th>'+esc(c[1])+'</th>';}).join("")+'</tr></thead><tbody>'+rows.map(function(r){return '<tr>'+cols.map(function(c){var v=r[c[0]];return '<td>'+esc(c[2]?c[2](v,r):v)+'</td>';}).join("")+'</tr>';}).join("")+'</tbody></table></div>';},
+  fam=(d.settings||{}).famille||{},h='';
+ h+=sec("Vos enfants",(fam.children||[]).length,(fam.children||[]).map(function(c){return '<h3>'+esc(c.name)+(c.archived?' (archivé)':'')+'</h3><div class="t"><table>'+lig(c,ENF)+'</table></div>';}).join(""));
+ h+=sec("Réglages de la famille",null,'<div class="t"><table>'+lig(fam,FAM)+'</table></div>');
+ h+=sec("Plannings, semaine par semaine",d.plans.length,d.plans.map(function(p){var w=p.data||{},ks=w.children||{};return sec(w.title||p.week_start,null,Object.keys(ks).map(function(k){var c=ks[k],o='<h3>'+esc(nom(k))+'</h3>',li=function(t,l){return l.length?'<h4>'+t+'</h4><ul>'+l.map(function(x){return '<li>'+esc(x)+'</li>';}).join("")+'</ul>':'';},par=function(m,f){return Object.keys(m||{}).sort().reduce(function(a,x){return a.concat((m[x]||[]).map(function(y){return jour(x)+" : "+f(y);}));},[]);};
+   return o+li("À rendre",par(c.due_ed,String).concat(par(c.due,String)))+li("Évaluations",(c.evals||[]).concat(c.evals_ed||[]).map(function(x){return jour(x[0])+" : "+x[1];}))+li("Cours",par(c.lessons,function(x){return [x.s+(x.e?"–"+x.e:""),x.m,x.r,x.x?"annulé ("+x.x+")":""].filter(Boolean).join(" · ");}))+li("Journée",par(c.blocks,function(x){return [x.t,x.l,x.d].filter(Boolean).join(" · ");}));}).join(""));}).join(""));
+ T.forEach(function(t){var r=(d.tables||{})[t[0]]||[];h+=sec(t[1],r.length,r.length?tab(t[2],r):'<p>Rien.</p>');});
+ h+=sec("Tout, au format informatique (JSON)",null,'<pre>'+esc(JSON.stringify(d,null,1))+'</pre>');
+ return '<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Mes données KOTSU</title><style>body{font:16px/1.5 system-ui,sans-serif;color:#0D3B45;max-width:60rem;margin:0 auto;padding:1.25rem}h1{margin:0}summary{cursor:pointer;font-weight:700;padding:.6rem 0}details{border-bottom:1px solid #DCE7E6}details details{margin-left:1rem}small{font-weight:400}.t{overflow-x:auto}table{border-collapse:collapse;width:100%;margin:0 0 1rem}th,td{border:1px solid #DCE7E6;padding:.4rem .5rem;text-align:left;vertical-align:top;white-space:pre-line}th{background:#F6F8F8}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#F6F8F8;padding:.75rem}</style></head><body><h1>Mes données KOTSU</h1><p>'+(id?"Famille « "+esc(id)+" ». ":"")+'Fichier du '+esc(jour(TODAY))+'. Touchez une ligne pour l’ouvrir. À garder dans un endroit privé.</p>'+h+'</body></html>';}
+function doData(){
+ if(S.offline){flash("data","Pas de réseau : réessayez dans un moment.",true);return;}
+ flash("data","Préparation du fichier…");
+ var log=DEMO?Promise.resolve({data:S.sync?[S.sync]:[]}):sb.from("sync_log").select("*").order("ran_at",{ascending:false});
+ Promise.all([bkData(),log]).then(function(r){var d=r[0];d.format="kotsu-mes-donnees";delete d.settings.parent_lock;d.tables.sync_log=r[1].data||[];
+  Object.keys(d.tables).forEach(function(t){d.tables[t]=d.tables[t].map(sansFam);});d.plans=d.plans.map(sansFam);
+  dlFile(dataPage(d,DEMO?"":lsGet(FKEY)),"text/html;charset=utf-8","kotsu-mes-donnees-"+TODAY+".html");flash("data","Fichier téléchargé : ouvrez-le avec votre navigateur.");
+ }).catch(function(e){flash("data","Erreur : "+e.message,true);});}
+
+/* Ce que cet appareil garde d'une famille : la famille en cours (clés « kotsu-… ») ou une autre, mise de côté (« @famille|… ») */
+function famIds(){var a=lsGet(OWN),o=a?[a]:[];lsKeys().forEach(function(k){var m=/^@([0-9a-f-]{36})\|/.exec(k||"");if(m&&o.indexOf(m[1])<0)o.push(m[1]);});return o;}
+function famForget(id){var me=lsGet(OWN)===id;lsKeys().forEach(function(k){if(k.indexOf("@"+id+"|")===0||(me&&/^kotsu-/.test(k)))lsDel(k);});if(me){ssSet("kotsu-unlock",null);ssSet("planning-day",null);}}
+/* Une famille effacée depuis un autre appareil : on vide sa copie ici. Rien n'est touché sans un « non » clair de la base. */
+function famGone(){var own=lsGet(OWN),gone=false;if(DEMO||!sb||!sb.rpc||!navigator.onLine)return Promise.resolve(false);
+ return Promise.all(famIds().map(function(id){return sb.rpc("famille_existe",{f:id}).then(function(q){if(!q.error&&q.data===false){famForget(id);if(id===own)gone=true;}},function(){});})).then(function(){return gone;});}
+function sortir(fn){var f=function(){fn();};try{sb.auth.signOut({scope:"local"}).then(f,f);}catch(e){f();}}
+/* S.gone : plus rien ne se redessine ni ne se garde ici (un minuteur en cours remettrait la famille à l'écran), jusqu'au rechargement */
+function renderGone(){S.gone=true;S.fam=null;S.plans=[];S.done={};var c=document.getElementById("conf");if(c)c.remove();
+ root.innerHTML='<div class="login"><div class="card login-card">'+logo(64)+'<h1 class="login-h">Votre famille est effacée</h1><p>'+(DEMO?"Mode démo : rien n’a été effacé. Voici ce que verrait la famille.":"Il ne reste rien dans l’Académie, ni sur cet appareil. Merci d’avoir fait un bout de chemin avec nous.")+'</p><button class="btn" type="button" data-act="gone-ok">'+(DEMO?"Revenir à la démo":"Fermer")+'</button></div></div>';window.scrollTo(0,0);}
+function eraseAsk(pw,btn){
+ if(!DEMO&&/\/preview\//.test(location.pathname)){flash("erase","En préversion, l’effacement s’essaie seulement dans la démo.",true);return;}
+ if(!DEMO&&(S.offline||!navigator.onLine)){flash("erase","Pas de réseau : rien n’a été effacé.",true);return;}
+ var n=allKids().map(function(c){return c.name;}).join(", ");
+ askDel({t:"Effacer toute votre famille ?",w:n,x:"Plannings, coches, livres, sceaux, retours de professeurs et comptes de connexion : tout disparaît, sans retour possible.",yes:"Oui, tout effacer"},btn,function(){eraseGo(pw);});}
+function eraseGo(pw){
+ if(DEMO){renderGone();return;}
+ var non=function(m){S.erBusy=false;flash("erase",m,true);},own=lsGet(OWN);S.erBusy=true;render();
+ sb.auth.getSession().then(function(r){var u=r.data&&r.data.session&&r.data.session.user;if(!u)throw new Error("connexion perdue, reconnectez-vous");
+  /* le mot de passe est vérifié par une vraie connexion ; la base refuse d'effacer si elle date de plus de 10 minutes */
+  return sb.auth.signInWithPassword({email:u.email,password:pw});}).then(function(r){
+  if(r.error){var m=String(r.error.message||"");non(/invalid login credentials/i.test(m)?"Mot de passe incorrect : rien n’a été effacé.":netErr(m)?"Pas de réseau : rien n’a été effacé.":"Rien n’a été effacé : "+m);return;}
+  return sb.rpc("effacer_ma_famille").then(function(q){
+   if(q.error){var m=String(q.error.message||"");non(/could not find|does not exist|PGRST202/i.test(m+" "+(q.error.code||""))?ERASE_SQL:netErr(m)?"Réseau coupé pendant l’effacement : rouvrez l’Académie pour voir où il en est.":"Rien n’a été effacé : "+m);return;}
+   S.erBusy=false;S.gone=true;if(own)famForget(own);lsDel(SNAP);lsDel(BRK);sortir(renderGone);});
+ }).catch(function(e){non(netErr(e.message)?"Pas de réseau : rien n’a été effacé.":"Rien n’a été effacé : "+e.message);});}
 function settingsClick(t){var x;
  if((x=t.getAttribute("data-th"))){var p=x.split("|"),c=child(p[0]),old=p[0]==="__parents"?(S.fam||{}).parents_theme:c&&c.theme;if(p[1]===themeName(c||null))return true;famSet(setKey()||"couleurs",themeSet(p[0],p[1]),themeSet(p[0],old));reFocus('[data-th="'+x+'"]');return true;}
  if((x=t.getAttribute("data-zone"))){if(x!==zoneVac()){famSet("vacances",function(v){v.zone_vacances=x;});reFocus('[data-zone="'+x+'"]');}return true;}
@@ -2326,7 +2413,8 @@ function bindForms(){
   if(!m){S.pwm={};doBackup(p);return;}
   var no=m.indexOf("deux")>0?"bk-pw2":"bk-pw";if(no==="bk-pw2")delete S.pwm[no];flash("backup",m,true);var i2=document.getElementById(no);if(i2)i2.focus();});
  /* mots de passe en cours de frappe : gardés en mémoire seulement, pour survivre à un nouvel affichage ; oubliés dès que le champ disparaît */
- S.pwm=S.pwm||{};["bk-pw","bk-pw2","imp-pw"].forEach(function(id){var i=document.getElementById(id);if(!i){delete S.pwm[id];return;}if(S.pwm[id])i.value=S.pwm[id];i.addEventListener("input",function(){S.pwm[id]=i.value;});});
+ if((f=document.getElementById("erasef")))f.addEventListener("submit",function(e){e.preventDefault();if(!S.erBusy)eraseAsk(document.getElementById("er-pw").value,document.getElementById("er-go"));});
+ S.pwm=S.pwm||{};["bk-pw","bk-pw2","imp-pw","er-pw"].forEach(function(id){var i=document.getElementById(id);if(!i){delete S.pwm[id];return;}if(S.pwm[id])i.value=S.pwm[id];i.addEventListener("input",function(){S.pwm[id]=i.value;});});
  if((f=document.getElementById("bulk"))){
   var ta=document.getElementById("bulk-text");ta.addEventListener("input",function(){S.bulk.text=ta.value;});
   f.addEventListener("submit",function(e){e.preventDefault();S.bulk.text=ta.value;S.bulk.sem=val("bulk-sem");S.bulk.items=parseBulk(ta.value,val("bulk-child"),val("bulk-subj"));S.bulk.noKid=!!S.bulk.items.noKid;if(S.bulk.sem==="faire")S.bulk.items.forEach(function(it){it.due=addDays(it.due,1);it.doDay=addDays(it.due,-1);});render();var p=document.getElementById("bulk");if(p)p.scrollIntoView({block:"start"});});
@@ -2596,6 +2684,8 @@ root.addEventListener("click",function(e){
  if(t.getAttribute("data-act")==="hint-ok"){lsSet("kotsu-hint-check","1");render();return;}
  if(t.getAttribute("data-act")==="book-close"){brDel("bookf:"+curView());S.bookOpen=false;render();var ob=document.querySelector('[data-act="book-open"]');if(ob)ob.focus();return;}
  if(t.getAttribute("data-act")==="books-all"){S.bookAll=true;render();return;}
+ if(t.getAttribute("data-act")==="data-dl"){doData();return;}
+ if(t.getAttribute("data-act")==="gone-ok"){location.hash="";location.reload();return;}
  if(t.getAttribute("data-act")==="logout"){famOut();sb.auth.signOut().then(function(){location.reload();});return;}
  if(t.hasAttribute("data-xfilter")){S.xFilter=t.getAttribute("data-xfilter");S.editExtra=null;render();return;}
  if(t.hasAttribute("data-editx")){S.editExtra=t.getAttribute("data-editx");render();var fx=document.querySelector('form[data-xform]');if(fx){var dt=fx.closest("details");if(dt)dt.open=true;fx.scrollIntoView({block:"center"});var ta=fx.querySelector("textarea");if(ta)ta.focus();}return;}
@@ -2633,7 +2723,7 @@ if(DEMO){if(/[?&]connexion\b/.test(location.search))renderLogin();else loadAll()
 else if(!window.supabase){if(!goOffline())renderError("La bibliothèque Supabase n’a pas pu se charger. Vérifiez la connexion internet.");}
 else{
  sb=window.supabase.createClient(CFG.SUPABASE_URL,CFG.SUPABASE_ANON_KEY,{auth:{persistSession:true,autoRefreshToken:true}});
- sb.auth.getSession().then(function(r){if(r.data&&r.data.session){if(!lsGet(OWN)&&sb.rpc)sb.rpc("current_family").then(function(q){if(!q.error&&q.data)lsSet(OWN,q.data);});loadAll();}else if(!navigator.onLine&&goOffline())return;else if(/^#invitation=/.test(location.hash))renderSignup();else renderLogin();}).catch(function(){if(!goOffline())renderLogin();});
+ sb.auth.getSession().then(function(r){if(r.data&&r.data.session){if(!lsGet(OWN)&&sb.rpc)sb.rpc("current_family").then(function(q){if(!q.error&&q.data)lsSet(OWN,q.data);});loadAll();if(famIds().length>1)famGone();}else if(!navigator.onLine&&goOffline())return;else if(/^#invitation=/.test(location.hash))renderSignup();else{renderLogin();famGone().then(function(g){if(g)renderGone();});}}).catch(function(){if(!goOffline())renderLogin();});
 }
 if("serviceWorker" in navigator&&!/localhost|127\.0\.0\.1/.test(location.hostname)||("serviceWorker" in navigator&&/[?&]sw=1/.test(location.search))){try{navigator.serviceWorker.register(location.pathname.indexOf("/preview/")>=0?"../sw.js":"sw.js").catch(function(){});}catch(e){}}
 // recette : accès au lecteur de la saisie rapide, en mode démo seulement (aucune donnée de la famille)

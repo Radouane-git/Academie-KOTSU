@@ -5,10 +5,12 @@ Sert seulement aux tests (voir recette_familles.py). Il faut PostgreSQL ; PGHOST
 import json
 import re
 import subprocess
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qsl, unquote, urlsplit
 
 NOM = re.compile(r"^[a-z_]+$")
+CONNEXION = {}   # identifiant du compte : heure de la dernière saisie du mot de passe (champ « amr » du jeton de Supabase)
 OPS = {"eq": "=", "gt": ">", "gte": ">=", "lt": "<", "lte": "<="}
 
 
@@ -32,7 +34,9 @@ def psql(base, sql):
 def executer(base, qui, methode, table, params, corps, prefer):
     """qui : « service » ou l'identifiant du compte connecté."""
     role = "service_role" if qui == "service" else "authenticated"
-    claims = {"role": role} if qui == "service" else {"role": role, "sub": qui}
+    claims = {"role": role} if qui == "service" else {"role": role, "sub": qui, "amr": [{"method": "password", "timestamp": CONNEXION.get(qui, 0)}]}
+    if not qui:   # personne de connecté
+        role, claims = "anon", {"role": "anon"}
     where, order, limit, cols = [], "", "", "*"
     for k, v in params:
         if k == "select":
@@ -46,7 +50,7 @@ def executer(base, qui, methode, table, params, corps, prefer):
             where.append(f"{nom(k)} {OPS[op]} {lit(x)}")
     w = " where " + " and ".join(where) if where else ""
     if methode == "RPC":
-        q = f"select to_json(public.{nom(table)}())"
+        q = f"select to_json(public.{nom(table)}(" + ",".join(f"{nom(k)} => {lit(v)}" for k, v in (corps or {}).items()) + "))"
     elif methode == "GET":
         q = f"select coalesce(json_agg(r),'[]') from (select {cols} from public.{nom(table)}{w}{order}{limit or ' limit 1000'}) r"
     else:
@@ -95,7 +99,11 @@ def servir(base, port, comptes=None):
                 if u.path == "/auth":
                     if (comptes or {}).get(corps["email"]) != corps["password"]:
                         return self.rep(400, {"message": "Invalid login credentials"})
-                    return self.rep(200, {"id": psql(base, f"select id from auth.users where email={lit(corps['email'])}")})
+                    i = psql(base, f"select id from auth.users where email={lit(corps['email'])}")
+                    if not i:   # compte effacé
+                        return self.rep(400, {"message": "Invalid login credentials"})
+                    CONNEXION[i] = int(time.time())
+                    return self.rep(200, {"id": i})
                 if u.path == "/signup":
                     e, p = corps["email"], corps["password"]
                     if comptes is None or psql(base, f"select 1 from auth.users where email={lit(e)}"):
@@ -122,7 +130,7 @@ FAUX_CLIENT = r"""
 function sess(){try{return JSON.parse(localStorage.getItem("sb-essai"));}catch(e){return null;}}
 function call(m,p,b,pr){var s=sess();return fetch(B+p,{method:m,headers:{"Content-Type":"application/json",Authorization:"Bearer "+(s?s.user.id:""),Prefer:pr||""},body:b==null?undefined:JSON.stringify(b)})
  .then(function(r){return r.json().then(function(d){return r.ok?{data:d,error:null}:{data:null,error:d};});},function(e){return {data:null,error:{message:"Failed to fetch"}};});}
-function entre(p,x){return call("POST",p,x).then(function(r){if(r.error)return r;var s={user:{id:r.data.id}};localStorage.setItem("sb-essai",JSON.stringify(s));return {data:{user:s.user,session:s},error:null};});}
+function entre(p,x){return call("POST",p,x).then(function(r){if(r.error)return r;var s={user:{id:r.data.id,email:x.email}};localStorage.setItem("sb-essai",JSON.stringify(s));return {data:{user:s.user,session:s},error:null};});}
 function Q(t){var m="GET",b=null,pr="",p=[],q={};
  q.select=function(c){if(m==="GET")p.push("select="+(c||"*"));return q;};
  q.insert=function(x){m="POST";b=x;return q;};q.upsert=function(x){m="POST";b=x;pr="resolution=merge-duplicates";return q;};
@@ -130,7 +138,7 @@ function Q(t){var m="GET",b=null,pr="",p=[],q={};
  ["eq","gt","gte"].forEach(function(o){q[o]=function(k,v){p.push(k+"="+o+"."+encodeURIComponent(v));return q;};});
  q.order=function(k,o){p.push("order="+k+(o&&o.ascending===false?".desc":""));return q;};q.limit=function(n){p.push("limit="+n);return q;};
  q.then=function(a,z){return call(m,"/rest/v1/"+t+(p.length?"?"+p.join("&"):""),b,pr).then(a,z);};q["catch"]=function(z){return q.then(null,z);};return q;}
-window.supabase={createClient:function(){var c={on:function(){return c;},subscribe:function(){return c;}};return {from:Q,rpc:function(f){return call("POST","/rest/v1/rpc/"+f,{});},channel:function(){return c;},
+window.supabase={createClient:function(){var c={on:function(){return c;},subscribe:function(){return c;}};return {from:Q,rpc:function(f,a){return call("POST","/rest/v1/rpc/"+f,a||{});},channel:function(){return c;},
  auth:{getSession:function(){return Promise.resolve({data:{session:sess()}});},signOut:function(){localStorage.removeItem("sb-essai");return Promise.resolve({});},
   signUp:function(x){return entre("/signup",x);},signInWithPassword:function(x){return entre("/auth",x);}}};}};})();
 """

@@ -54,3 +54,5 @@ Une ligne par décision importante : ce qui a été choisi et pourquoi. Les plus
 | 27/12/2026 | **Polices et bibliothèque servies par le site** (0.41) | Google et jsDelivr recevaient l'adresse internet de chaque appareil, enfants compris |
 | 27/12/2026 | **Sauvegarde toujours protégée par un mot de passe**, sans option pour s'en passer (0.41) | le fichier contient toutes les données de la famille ; une option serait oubliée |
 | 27/12/2026 | **Réponse à la question de sécurité ENT effacée dès que le PC est reconnu**, illisible depuis le site (0.41.1) | elle était en clair ; le jeton de l'appareil suffit, et la question change à chaque fois |
+| 27/12/2026 | **Durées de conservation appliquées par la base**, à chaque synchro (0.42) ; les souvenirs (livres, sceaux, défis, pliages) restent jusqu'au départ | durées validées par le père le 24/12 ; rien à installer en plus, et rien à penser chaque été |
+| 27/12/2026 | **« Effacer notre famille » exige le mot de passe retapé, vérifié par la base** (0.42) | tous les appareils de la famille partagent le même compte : un téléphone d'enfant ne doit pas pouvoir tout effacer |

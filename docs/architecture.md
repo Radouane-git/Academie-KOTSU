@@ -102,7 +102,7 @@ auth.users 1 ── 1 family_members * ── 1 families 1 ──< * toutes les 
 ```
 | Table | Contenu | Écrit par |
 |---|---|---|
-| `families` | une ligne par famille : `name` (repère interne), `demo` (famille fictive) | SQL (`invite`) |
+| `families` | une ligne par famille : `name` (repère interne), `demo` (famille fictive), `ent` (celle dont le PC a les identifiants EcoleDirecte, 0.42), `depart` (jour du départ : tout est effacé trois mois après, 0.42) | SQL (`invite`, `depart`) |
 | `family_members` | un compte = une seule famille ; une famille peut avoir plusieurs comptes | création de compte |
 | `invitations` | empreinte du code, famille, date limite, date d'utilisation | SQL (`invite`), création de compte |
 
@@ -111,6 +111,11 @@ auth.users 1 ── 1 family_members * ── 1 families 1 ──< * toutes les 
 - Clés primaires `(family_id, …)` pour `settings`, `plans`, `checks`, `mfa_answers`, `private_kv` : deux familles peuvent avoir le même
   identifiant d'enfant ou de semaine. Les autres tables gardent leur `uuid`, avec un index qui commence par `family_id`.
 - **Toute nouvelle table** doit avoir `family_id` et la règle « cloison famille » ; `tests/cloison_familles.sql` échoue si on l'oublie.
+- **Durées et départ (0.42)**, fonctions de `schema.sql` : `menage()` (synchro seulement, à chaque passage, toutes les familles) ; `effacer_ma_famille()`
+  (site ; exige une connexion par mot de passe de moins de 10 minutes, lue dans le champ `amr` du jeton) ; `famille_existe(id)` (site, même déconnecté ;
+  oui ou non) ; `effacer_famille(nom)` et `depart(nom, date)` (SQL Editor seulement). Une coche est datée par son identifiant, pas par `updated_at` :
+  **un nouveau type d'identifiant de coche doit être ajouté à `menage()`** s'il porte une date ou s'il est un souvenir (`tests/menage.sql`).
+- Appareil d'une famille effacée : `famGone()` vide ses clés `kotsu-…` (ou `@famille|…`) seulement si la base répond clairement « non ».
 - À faire plus tard : une vraie table des enfants (aujourd'hui une liste JSON dans `settings`), reliée par clés étrangères.
 
 | Table | Contenu | Écrit par |

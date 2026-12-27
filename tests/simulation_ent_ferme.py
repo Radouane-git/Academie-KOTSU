@@ -49,6 +49,9 @@ class FakeDB:
     def insert(self, table, row):
         self.t[table].append(copy.deepcopy(row))
 
+    def rpc(self, fonction):
+        return {"limite": ""}
+
     def vider(self, table):
         self.t[table] = []
 

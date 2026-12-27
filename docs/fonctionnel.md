@@ -399,6 +399,17 @@ Ombre, Brasier, Émeraude, Éclair. Détails dans [charte-graphique.md](charte-g
   Le fichier est protégé par un mot de passe choisi à ce moment-là (0.41 ; 12 caractères au moins, tapé deux fois), jamais gardé par l'appli.
   Remettre un fichier : mot de passe (sauf ancienne sauvegarde), résumé, puis « Ne rien changer » ou « Oui, remettre ». Le code parent n'est jamais repris du fichier.
 
+- **Vos données** (0.42) : durées de conservation, fichier à lire (non protégé, et c'est dit), « Effacer notre famille ». L'effacement demande le mot de passe
+  familial, puis une confirmation avec les prénoms ; hors ligne ou mot de passe faux : rien n'est effacé et c'est dit. En démo : écran de fin seulement.
+
+| Donnée | Gardée |
+|---|---|
+| Plannings, devoirs, coches, cours annulés, missions proposées par un enfant | année scolaire en cours et précédente ; effacement à partir du 1er août |
+| Retours de professeurs | toute la scolarité ; un parent peut en effacer un à tout moment |
+| Livres, carnets, sceaux, messages, défis, idées, pliages d'origami | jusqu'au départ de la famille |
+| Journal de la synchro | trois mois |
+| Tout, après un départ | tout de suite si la famille le demande, sinon trois mois après |
+
 ## 7 ter. Enfants (0.35)
 
 - **Ajouter** en 3 étapes : prénom et classe (CP à Tle) ; source des devoirs ; coucher (22h00 au plus

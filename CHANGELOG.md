@@ -5,6 +5,21 @@ Numérotation : `MAJEUR.MINEUR.CORRECTIF` (ex. 0.2.1).
 - **mineur** (0.**2**.0) : une nouveauté (un réglage, un écran, une règle de planning) ;
 - **majeur** (**1**.0.0) : la version jugée stable après plusieurs semaines d'usage réel.
 
+## [0.42.0] – à publier
+
+**Vos données : combien de temps elles sont gardées, les télécharger, tout effacer.** Un bloc SQL à lancer : « v0.42.0 », en fin de `supabase/schema.sql`
+(il n'efface rien quand on le lance).
+- **Paramètres → « Vos données »** : les durées, écrites clairement ; « Télécharger mes données », un fichier à lire dans un navigateur ;
+  « Effacer notre famille ».
+- **Ménage automatique à chaque synchro** : plannings, devoirs, coches, cours annulés et missions proposées gardés l'année scolaire en cours et la
+  précédente (effacement à partir du 1er août) ; journal de la synchro, trois mois. Retours de professeurs, livres, sceaux, messages, défis, idées et
+  pliages ne sont jamais touchés. Les grades non plus : ils repartent à chaque rentrée.
+- **Départ d'une famille** : le mot de passe est redemandé et vérifié par la base elle-même, puis tout disparaît, comptes de connexion compris ; les
+  autres appareils vident leur copie à la prochaine ouverture avec internet. Pour la personne qui gère l'Académie : `effacer_famille` (tout de suite) et
+  `depart` (trois mois après une date).
+- **Synchro** : la famille des identifiants EcoleDirecte du PC est notée une fois pour toutes ; si elle s'en va, ils ne servent jamais à une autre.
+- Tests : `tests/menage.sql` et `tests/recette_donnees.py` (nouveaux).
+
 ## [0.41.1] – à publier
 
 **La question de sécurité EcoleDirecte n'est plus lisible depuis l'appli.** Un bloc SQL à lancer : « v0.41.1 », en fin de `supabase/schema.sql`.

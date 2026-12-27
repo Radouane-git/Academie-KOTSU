@@ -29,6 +29,9 @@ Plusieurs familles (0.37), sur un PostgreSQL local, jamais sur la vraie base. Av
 familles, grâce à `tests/mini_base.py` qui imite Supabase). `base_essai.py` crée la famille de démo et le
 schéma, **sans droits donnés d'office** (pas de « alter default privileges »), comme un vrai projet Supabase (leçon de la 0.37.1).
 
+Durées et départ d'une famille (0.42), chacun sur une base neuve : `psql -v ON_ERROR_STOP=1 essai -f tests/menage.sql` et
+`python3 tests/recette_donnees.py essai` (démo, puis une famille effacée depuis un de ses quatre appareils).
+
 Préversion : donner son adresse en argument, ex. `python3 tests/recette_parcours.py "http://localhost:8765/preview/?demo"`
 (même chose pour les autres scripts) ; comparer avec le résultat sur la production, seules les différences comptent.
 
