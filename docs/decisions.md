@@ -59,3 +59,4 @@ Une ligne par décision importante : ce qui a été choisi et pourquoi. Les plus
 | 27/12/2026 | **Retours privés donnés contre le code parent, vérifié par la base** (0.43), plutôt que deux comptes parent et enfant | choix du père (piste 3) : vraie protection sans reconnecter tous les appareils |
 | 27/12/2026 | **Alerte de panne envoyée par GitHub Actions**, chaque soir (0.45), plutôt que par le PC | un PC éteint ne peut pas prévenir ; aucun nouveau service, aucune clé secrète, et rien de la famille dans le journal public |
 | 27/12/2026 | **Nom et contact de l'éditeur dans la base** (0.45), pas dans le code | dépôt public ; le nom est montré aux familles, pas aux visiteurs |
+| 27/12/2026 | **Le conseil suit le travail demandé** (0.46), et l'écran Conseils n'ouvre qu'un texte à la fois | six boutons et tous les textes ouverts : trop chargé ; un conseil sert surtout au moment de faire la mission |

@@ -10,21 +10,38 @@ var sb = null;
 
 var KINDS = {dev:["Devoirs","--k-dev",1],app:["Apprendre / réciter","--k-app",1],rev:["Réviser une éval","--k-rev",1],lec:["Lecture","--k-lec",1],rel:["Relire les leçons","--k-rel",0],cor:["Corvée","--k-cor",1],ran:["Rangement","--k-ran",1],org:["Sac & agenda","--k-org",1],rep:["Pause","--k-calm",0],repas:["Repas","--k-calm",0],act:["Activité","--k-calm",0],dodo:["Soirée","--k-calm",0],loi:["Loisir / sortie","--k-loi",1]};
 var IDEA_KINDS=[["lecture","Lecture plaisir"],["sortie","Sortie"],["defi","Défi construction"],["echecs","Échecs"],["sport","Sport / plein air"],["autre","Autre"]];
+/* Conseils de l'Académie (refaits en 0.46.0). Un conseil = un seul thème, six au plus par thème, une action concrète.
+   [repère, titre, texte, thème, niveau ("" = tous, "cl" = collège et lycée, "pri" = primaire), sources]
+   Toujours reformulés. Les sources sont notées ici, pas montrées à l'enfant :
+   T1 article « Conseils pour retenir les cours » (apprendre-reviser-memoriser.fr), d'après O. Schewe et B. Oakley, « Apprendre vite et bien »
+   T2 article sur la méthode SQLRR, d'après R. Samier et S. Jacques, « Pédagogie et neuropsychologie »
+   T3 article « Apprendre à voix haute », d'après A. Sotto et V. Oberto, « Donner l'envie d'apprendre »
+   W1 à W4 D. Willingham : American Educator (hiver 2008-2009 ; été 2002, W4), entretiens Edutopia (W2) et The Hechinger Report (W3)
+   D Dunlosky et coll., bilan de dix techniques d'apprentissage, 2013 ; P Pritchard et coll., lecture à voix haute, 2019 ; A Académie */
 var TIPS = [
- ["Une pause avant de s’y mettre","20 à 30 minutes de goûter et de repos sans écran en rentrant : le travail qui suit va plus vite.","general"],
- ["25 minutes de travail, 5 minutes de pause","Un minuteur posé sur le bureau aide à tenir le rythme et à éviter de traîner.","dev,rev"],
- ["Apprendre le soir, réciter le matin","Le sommeil fixe la mémoire, et la récitation du petit-déjeuner vérifie que c’est su.","app"],
- ["Travailler en binôme","Quand deux enfants ont les mêmes devoirs, ils s’interrogent l’un l’autre : expliquer est la meilleure façon d’apprendre.","rev,app"],
- ["Les évaluations se préparent sur 3 jours","Jour 1 : la fiche. Jour 2 : les exercices. Jour 3 : se faire interroger. Le matin même : 10 minutes de relecture, rien de nouveau.","rev"],
- ["Se tester plutôt que relire","Relire donne l’impression de savoir. Cacher le cours et essayer de le redire, ou refaire un exercice sans la correction, montre ce qui est vraiment su.","rev,app"],
- ["Revoir plusieurs fois, en petits morceaux","Trois fois 10 minutes sur trois jours valent mieux qu’une heure la veille : on oublie moins.","rev,app"],
- ["Expliquer à quelqu’un","Si tu sais l’expliquer simplement à un frère, une sœur ou un parent, c’est que tu as compris.","rev,app"],
- ["Avant de lire, faire un repérage","Titre, sommaire, quatrième de couverture, premières lignes de chaque chapitre : deux minutes pour savoir où l’on va.","lec"],
- ["Lire avec un crayon","Noter en marge un mot, une question, un personnage : à la fin, le résumé s’écrit presque tout seul.","lec"],
- ["Commencer par le plus difficile","Quand on est encore frais, on avance plus vite sur ce qui résiste. Le facile vient ensuite.","dev"],
- ["Les soirs de sport, zéro devoir après","Tout est fait avant de partir. Au retour : douche, collation, coucher.","general"],
- ["Écrans coupés avant le coucher","Téléphones rechargés hors de la chambre : l’endormissement est plus rapide.","general"],
- ["Le rituel du dimanche","15 minutes pour regarder EcoleDirecte, vérifier le planning de la semaine et préparer les sacs.","general"]
+ ["3j","Les évaluations se préparent sur 3 jours","Jour 1 : la fiche. Jour 2 : les exercices. Jour 3 : se faire interroger. Le matin même : 10 minutes de relecture, rien de nouveau.","rev","","A"],
+ ["k5","Change la forme du cours","Cahier fermé, transforme ta leçon en schéma, en carte mentale ou en frise. Pour chaque idée, demande-toi « pourquoi ? », puis vérifie.","rev","cl","T1, W1"],
+ ["k4","Comme le jour J","Choisis un exercice du même genre que le contrôle et mets un minuteur. Regarde la correction seulement à la fin, puis refais ce que tu as raté.","rev","cl","T1, W1"],
+ ["k6","Explique-le à quelqu’un","Explique la leçon avec tes mots, sans ton cahier. Demande qu’on te pose des questions : là où tu hésites, c’est à revoir.","rev","","T1, W1"],
+ ["k9","Un peu, plusieurs fois","Révise un peu aujourd’hui, puis encore dans un jour ou deux. Commence chaque fois par ce dont tu te souviens.","rev","","W2, W4, D"],
+ ["k1c","Encore un tour","Tu sais tout ? Refais un tour complet sans regarder : tu oublieras moins d’ici le contrôle.","rev","","W1"],
+ ["k1a","Cherche avant de relire","Ferme ton cahier et écris tout ce dont tu te souviens. Rouvre-le, puis complète les oublis dans une autre couleur.","app","cl","T1, W1, D"],
+ ["k1b","Raconte ta leçon","Ferme ton cahier et raconte ce que tu as retenu. Rouvre-le pour trouver ce qui manque.","app","pri","T1, W1, D"],
+ ["k2","Ta leçon en 4 temps","1. Repère les titres et les mots en gras.\n2. Transforme chaque titre en question.\n3. Lis pour trouver les réponses.\n4. Ferme le cahier, réponds, puis vérifie.","app","cl","T2, W2"],
+ ["k3a","Récite tout haut","Récite à voix haute, sans regarder. Si tu bloques, jette un œil, puis reprends la phrase depuis le début.","app","","T3, P"],
+ ["k7","Cinq mots à la fois","Apprends 5 mots, cache la traduction et teste-toi. Quand tu les sais, invente une phrase avec, puis passe aux 5 suivants.","app","","T1, W3, W4"],
+ ["k8","Trois idées en chemin","Dans le bus ou en rangeant ta chambre, retrouve de tête trois points de ta leçon. Vérifie-les ensuite dans ton cahier.","app","","T1"],
+ ["25","25 minutes de travail, 5 minutes de pause","Un minuteur posé sur le bureau aide à tenir le rythme et à éviter de traîner.","dev","","A"],
+ ["dur","Commencer par le plus difficile","Quand on est encore frais, on avance plus vite sur ce qui résiste. Le facile vient ensuite.","dev","","A"],
+ ["k3c","Écoute ton texte","Relis ton texte à voix haute, lentement. Là où tu bloques, corrige ou coupe la phrase.","dev","","T3"],
+ ["k3b","Dis-le, épelle-le, écris-le","Lis le mot à voix haute, épelle-le, puis écris-le sans modèle et vérifie.","dev","","T3, P"],
+ ["rep","Avant de lire, faire un repérage","Titre, sommaire, quatrième de couverture, premières lignes de chaque chapitre : deux minutes pour savoir où l’on va.","lec","","A"],
+ ["cra","Lire avec un crayon","Noter en marge un mot, une question, un personnage : à la fin, le résumé s’écrit presque tout seul.","lec","","A"],
+ ["pau","Une pause avant de s’y mettre","20 à 30 minutes de goûter et de repos sans écran en rentrant : le travail qui suit va plus vite.","general","","A"],
+ ["som","Apprendre le soir, réciter le matin","Le sommeil fixe la mémoire, et la récitation du petit-déjeuner vérifie que c’est su.","general","","A"],
+ ["spo","Les soirs de sport, zéro devoir après","Tout est fait avant de partir. Au retour : douche, collation, coucher.","general","","A"],
+ ["ecr","Écrans coupés avant le coucher","Téléphones rechargés hors de la chambre : l’endormissement est plus rapide.","general","","A"],
+ ["dim","Le rituel du dimanche","15 minutes pour regarder EcoleDirecte, vérifier le planning de la semaine et préparer les sacs.","general","","A"]
 ];
 var PARENT_TIPS = [
  ["Ni trop facile, ni trop difficile","Un enfant prend plaisir à apprendre quand son effort aboutit. Une mission souvent notée « très difficile » ? Découpez-la en petites étapes. Tout est « facile » ? Proposez un défi un peu plus grand.","diff","Pourquoi les enfants n’aiment pas l’école !"],
@@ -41,12 +58,14 @@ var PARENT_TIPS = [
 ];
 var PARENT_CTX=[["general","Parents"],["diff","Points difficiles"],["meth","Méthodes de travail"],["notes","Retours des professeurs"]];
 var MOMENTS=[["general","Organisation"],["dev","Devoirs"],["rev","Révisions"],["app","Leçons"],["lec","Lecture"]];
+/* écran Conseils : [clé, adresse, ligne à toucher, pictogramme, lien depuis une mission] */
+var TIP_TH=[["rev","controle","J’ai un contrôle bientôt","Réviser","D’autres conseils pour un contrôle"],["app","lecon","J’apprends une leçon","Apprendre","D’autres conseils pour une leçon"],["dev","devoirs","Je fais mes devoirs","Devoir","D’autres conseils pour les devoirs"],["lec","lecture","Je lis un livre","Lecture","D’autres conseils pour lire"],["general","organisation","Je m’organise","Sac","D’autres conseils pour s’organiser"]];
 var TIP_SRC=[["prof","Conseil d’un professeur"],["livre","D’après un livre"],["famille","Conseil de la famille"]];
 
 /* ------------------------------------------------------------ état */
 /* 0.40.0 : numéro de version affiché en bas de page. Une seule source : le « ?v= » de app.js dans index.html. */
 var VERSION=(function(){var s=document.currentScript,m=/[?&]v=(\d+\.\d+\.\d+)/.exec(s&&s.src||"");return m?m[1]:"";})();
-var S = {fam:null, plans:[], done:{}, extras:[], ideas:[], ideasMissing:false, stamps:[], sensei:[], stampsMissing:false, books:[], booksMissing:false, cancels:[], cancelsMissing:false, edtOpen:false, focus:null, ideaOpen:false, ideasPropMissing:false, installEvt:null, standalone:false, diff:{}, rate:null, diffMissing:false, meth:{}, methOpen:null, methMissing:false, notes:[], notesMissing:false, editNote:null, editStamp:null, editSensei:null, tips:[], tipsMissing:false, editTip:null, tipFilter:"jour",lastBk:null,imp:null,sst:null,sUndo:null,gSel:null, bookOpen:false, sync:null, view:null, day:null, msg:{}, bulk:{text:"",items:null}};
+var S = {fam:null, plans:[], done:{}, extras:[], ideas:[], ideasMissing:false, stamps:[], sensei:[], stampsMissing:false, books:[], booksMissing:false, cancels:[], cancelsMissing:false, edtOpen:false, focus:null, ideaOpen:false, ideasPropMissing:false, installEvt:null, standalone:false, diff:{}, rate:null, diffMissing:false, meth:{}, methOpen:null, methMissing:false, notes:[], notesMissing:false, editNote:null, editStamp:null, editSensei:null, tips:[], tipsMissing:false, editTip:null, lastBk:null,imp:null,sst:null,sUndo:null,gSel:null, bookOpen:false, sync:null, view:null, day:null, msg:{}, bulk:{text:"",items:null}};
 /* Renommage (0.39) : ce que l'appareil gardait sous « kizuna-… » passe sous « kotsu-… » (copie hors ligne, coches en attente,
    brouillons, visites déjà vues, code parent). On écrit la nouvelle clé, on la relit, puis seulement on efface l'ancienne.
    Coches en attente : les deux listes sont réunies, la plus récente (l'ancienne appli) l'emporte. En préversion : simple copie, sans
@@ -466,7 +485,7 @@ function tipOfDay(c){var dn=Math.floor(new Date(TODAY+"T12:00:00").getTime()/864
  if(isVacWeek(c.id)){var v=VAC_TIPS[dn%VAC_TIPS.length];return {title:v[0],body:v[1],lab:"Conseil du jour · vacances"};}
  var l=allTips(c.id);if(!l.length)return null;var wk=allTips(null),tw=wk.length?wk[weekNum()%wk.length]:null;var t=l[(dn*7+3)%l.length];if(tw&&t.id===tw.id)t=l[(dn*7+4)%l.length];
  return {title:t.title,body:t.body,lab:"Conseil du jour",src:tipSrcLabel(t)};}
-function tipDayCard(t,mob){return '<section class="'+(mob?"m-tip":"card side-card tipday")+'"><span class="mt-kick">'+esc(t.lab)+'</span><h2>'+esc(t.title)+'</h2><p>'+esc(t.body)+'</p>'+(t.src?'<small>'+esc(t.src)+'</small>':'')+'</section>';}
+function tipDayCard(t,mob){return '<section class="'+(mob?"m-tip":"card side-card tipday")+'"><span class="mt-kick">'+esc(t.lab)+'</span><h2>'+esc(t.title)+'</h2><p class="tip-b">'+esc(t.body)+'</p>'+(t.src?'<small>'+esc(t.src)+'</small>':'')+'</section>';}
 function demoExtras(){
  var b={leo:8,ines:3,sarah:13};(S.fam.children||[]).forEach(function(c){if(c.grade_bonus==null&&b[c.id]!=null)c.grade_bonus=b[c.id];});
  S.sensei.push({id:"m2",child:"leo",text:"Ta fiche de physique est propre. Ce soir, fais-toi interroger : dix questions, pas une de moins.",created_at:addDays(TODAY,-1)+"T18:00:00"});}
@@ -968,15 +987,53 @@ function lastRevMethods(cid){var out=[];Object.keys(S.meth).forEach(function(id)
 function methStats(cid,plan){var cnt={},tot=0,mins=0;if(!plan)return null;var ch=plan.data.children[cid];if(!ch||!ch.blocks)return null;
  Object.keys(ch.blocks).forEach(function(d){ch.blocks[d].forEach(function(b){var v=b.id&&S.meth[b.id];if(!v)return;tot++;mins+=v.min||0;v.m.forEach(function(k){cnt[k]=(cnt[k]||0)+1;});});});
  return tot?{cnt:cnt,tot:tot,mins:mins}:null;}
+function tipLevel(t,pri){return !t[4]||(t[4]==="pri")===!!pri;}
+function famTip(t){return {id:t.id,title:t.title,body:t.body,moments:(t.moments||"general").split(","),src:t.source_type||"famille",from:t.source||"",subject:t.subject||"",fam:true};}
+function acTip(t){return {id:t[0],title:t[1],body:t[2],moments:[t[3]],src:"academie",from:"",subject:"",pri:t[4]==="pri"};}
+/* sans enfant (écrans ouverts à tous) : les conseils écrits seulement pour le primaire n'y sont pas */
 function allTips(cid){
- var fam=S.tips.filter(function(t){return t.active!==false&&t.child!=="parents"&&(!cid||!t.child||t.child==="tous"||t.child===cid);}).map(function(t){return {id:t.id,title:t.title,body:t.body,moments:(t.moments||"general").split(","),src:t.source_type||"famille",from:t.source||"",subject:t.subject||"",fam:true};});
- var def=TIPS.map(function(t,i){return {id:"d"+i,title:t[0],body:t[1],moments:t[2].split(","),src:"academie",from:"",subject:""};});
- return fam.concat(def);}
+ return S.tips.filter(function(t){return t.active!==false&&t.child!=="parents"&&(!cid||!t.child||t.child==="tous"||t.child===cid);}).map(famTip)
+  .concat(TIPS.filter(function(t){return tipLevel(t,cid&&isPrim(child(cid)));}).map(acTip));}
+/* un seul thème par conseil : le premier thème précis coché par la famille, sinon Organisation */
+function tipTheme(t){return t.moments.filter(function(m){return m!=="general"&&TIP_TH.some(function(x){return x[0]===m;});})[0]||"general";}
+function themeTips(k){var l=allTips(null),pr=children().some(isPrim);
+ if(pr)l=l.concat(TIPS.filter(function(t){return t[4]==="pri";}).map(acTip));
+ var order=TIPS.map(function(t){return t[0];});
+ return l.filter(function(t){return tipTheme(t)===k;}).sort(function(a,b){return (a.fam?-1:order.indexOf(a.id))-(b.fam?-1:order.indexOf(b.id));});}
+/* 0.46.0 : le conseil de la mission dépend de ce qu'on y fait (fiche, exercices, interrogation, récitation, dictée, rédaction, vocabulaire…).
+   Renvoie les repères possibles, ou null : dans ce cas, n'importe quel conseil du thème. */
+var RE_DICT=/dict[ée]e|orthographe|[ée]peler|mots invariables/i,RE_LANG=/^(?:LV ?[ABC123]\b|anglais|espagnol|allemand|italien|portugais|arabe|chinois|japonais|russe|latin|grec|langue)|traduction/i,RE_VOC=/vocabulaire|\bvoc\b|\bmots\b|verbes irr[ée]guliers|vocabulary|vocabulario|vokabel|wortschatz/i,
+    RE_RED=/r[ée]dig|r[ée]daction|expression [ée]crite|invention|dissertation|commentaire|paragraphe|[ée]cri(?:re|s|vez) (?:un|une|le|la|ton|votre|\d+|quelques)\b/i;
+function tipIds(b,pri){var l=b.l||"",t=l+" "+(b.d||"");
+ if(b.k==="rev"){
+  if(/^[^:]*: relire la fiche/i.test(l))return ["k3a"];
+  if(/interrog/i.test(l))return ["k6","k1c"];
+  if(/entraîne/i.test(l))return pri?["k9","k1c"]:["k4"];
+  if(/plan \+ fiche/i.test(l))return ["k1a"];
+  if(/fiche/i.test(l))return ["k5","k1a"];
+  return pri?["k9","k6"]:["k9","k1a","k5"];}
+ if(b.k==="rel")return pri?["k1b","k3a"]:["k1a","k2","k3a"];
+ if(b.k==="app"){
+  if(/^Garder le rythme/i.test(l))return ["k9"];
+  if(RE_DICT.test(t))return ["k3b"];
+  if(/^Réciter\b/i.test(l))return ["k3a"];
+  if(RE_VOC.test(l)&&RE_LANG.test(l))return ["k7"];
+  return pri?["k1b","k3a"]:["k2","k1a","k3a"];}
+ if(b.k==="dev"){if(RE_DICT.test(t))return ["k3b"];if(RE_RED.test(t))return ["k3c"];if(RE_VOC.test(l)&&RE_LANG.test(l)&&/appren|r[ée]vis|savoir/i.test(l))return ["k7"];return ["25","dur"];}
+ return null;}
+function hashN(x){var h=0;x=String(x);for(var i=0;i<x.length;i++)h=(h*31+x.charCodeAt(i))|0;return Math.abs(h);}
+/* une mission garde le même conseil toute la journée. Une mission sur trois montre un conseil de la famille, s'il y en a un pour ce moment. */
+function tipForTask(c,b){var k=b.k==="rel"?"app":b.k;if(!KINDS[k]||["rev","app","dev","lec"].indexOf(k)<0)return null;
+ var n=hashN((b.id||keyOf(b))+"|"+S.day),l=allTips(c.id),fam=l.filter(function(t){return t.fam&&t.moments.indexOf(k)>=0;});
+ if(fam.length&&n%3===0)return fam[Math.floor(n/3)%fam.length];
+ var ids=tipIds(b,isPrim(c)),p=ids?ids.map(function(i){return l.filter(function(t){return !t.fam&&t.id===i;})[0];}).filter(Boolean):[];
+ if(!p.length)p=l.filter(function(t){return !t.fam&&t.moments.indexOf(k)>=0;});
+ return p.length?p[Math.floor(n/3)%p.length]:null;}
 function tipFor(cid,kind,salt){var list=allTips(cid).filter(function(t){return t.moments.indexOf(kind)>=0;});if(!list.length)return null;
  var famL=list.filter(function(t){return t.fam;});var pool=famL.length&&((salt||0)%2===0)?famL:list;
  return pool[Math.abs(salt||0)%pool.length];}
 function tipSrcLabel(t){if(t.src==="academie")return "Conseil de l’Académie";var l=(TIP_SRC.filter(function(x){return x[0]===t.src;})[0]||["","Conseil"])[1];return t.from?(t.src==="prof"?"Conseil de "+t.from:t.src==="livre"?"D’après « "+t.from+" »":l+" · "+t.from):l;}
-function tipCard(t,small){return '<article class="tip'+(small?" small":"")+' src-'+esc(t.src)+'"><span class="tip-src">'+esc(tipSrcLabel(t))+(t.subject?' · '+esc(t.subject):'')+'</span><h3>'+esc(t.title)+'</h3><p>'+esc(t.body)+'</p></article>';}
+function tipCard(t,small){return '<article class="tip'+(small?" small":"")+' src-'+esc(t.src)+'"><span class="tip-src">'+esc(tipSrcLabel(t))+(t.subject?' · '+esc(t.subject):'')+'</span><h3>'+esc(t.title)+'</h3><p class="tip-b">'+esc(t.body)+'</p></article>';}
 function parentTips(){
  var fam=S.tips.filter(function(t){return t.active!==false&&t.child==="parents";}).map(function(t){return {id:t.id,title:t.title,body:t.body,moments:(t.moments||"general").split(","),src:t.source_type||"famille",from:t.source||"",subject:t.subject||"",fam:true};});
  var def=PARENT_TIPS.map(function(t,i){return {id:"p"+i,title:t[0],body:t[1],moments:t[2].split(","),src:"livre",from:t[3],subject:""};});
@@ -984,7 +1041,7 @@ function parentTips(){
 function parentTipFor(ctx,salt){var l=parentTips().filter(function(t){return t.moments.indexOf(ctx)>=0;});if(!l.length)return "";var t=l[Math.abs(salt)%l.length];
  return '<details class="ptip"><summary><span class="tip-src">Conseil pour vous · '+esc(tipSrcLabel(t))+'</span><b>'+esc(t.title)+'</b></summary><span>'+esc(t.body)+'</span></details>';}
 function renderParentTips(){var l=parentTips();var w=weekNum();var cur=l[w%l.length];
- return '<section class="card wide ptips-card"><div class="ftitle">'+picto("Conseil",36)+'<h2>Conseils pour les parents</h2></div><p class="det">Seulement ici : les enfants ne les voient pas.</p>'+tipCard(cur)+'<details class="ptips-all"><summary>Voir les '+l.length+' conseils</summary><div class="tips-grid">'+l.map(function(t){return tipCard(t,true);}).join("")+'</div></details></section>';}
+ return '<section class="card wide ptips-card"><div class="ftitle">'+picto("Conseil",36)+'<h2>Conseils pour les parents</h2></div><p class="det">Seulement ici : les enfants ne les voient pas.</p>'+tipCard(cur)+'<details class="ptips-all"><summary>Voir les '+l.length+' conseils</summary><div class="tips-one" data-one="1">'+l.map(function(t){return tipLine(t,"pt");}).join("")+'</div></details></section>';}
 /* ------------------------------------------------------------ bilan du dimanche (0.15) */
 var BCAT=[["ecole","Devoirs et leçons"],["rev","Révisions"],["lec","Lecture"],["maison","Maison"]];
 var BKIND={dev:"ecole",app:"ecole",rel:"ecole",rev:"rev",lec:"lec",cor:"maison",ran:"maison",org:"maison"};
@@ -1322,7 +1379,7 @@ function askDel(d,btn,ok){closeDel();S.confBack=btn;var o=document.createElement
   if(!pret)return;S.confBack=null;closeDel();ok();});
  o.addEventListener("keydown",function(e){if(e.key==="Escape"){e.preventDefault();closeDel();}else if(e.key==="Tab"){e.preventDefault();var fs=o.querySelectorAll("button");(document.activeElement===fs[0]?fs[1]:fs[0]).focus();}});}
 /* une ligne fermée n'a aucun bouton ; ouverte : le détail, « Modifier », puis « Supprimer » plus bas */
-function openLine(k,head,body,acts,del,cls){return '<details class="xl lo'+(cls?" "+cls:"")+'" data-more="lo-'+esc(k)+'"'+(S.open&&S.open["lo-"+k]?" open":"")+'><summary><span class="al-t">'+head+'</span><span class="chev" aria-hidden="true">›</span></summary><div class="lo-body">'+body+(acts?'<div class="nr-btns">'+acts+'</div>':'')+'<div class="lo-del">'+del+'</div></div></details>';}
+function openLine(k,head,body,acts,del,cls){return '<details class="xl lo'+(cls?" "+cls:"")+'" data-more="lo-'+esc(k)+'"'+(S.open&&S.open["lo-"+k]?" open":"")+'><summary><span class="al-t">'+head+'</span><span class="chev" aria-hidden="true">›</span></summary><div class="lo-body">'+body+(acts?'<div class="nr-btns">'+acts+'</div>':'')+''+(del?'<div class="lo-del">'+del+'</div>':'')+'</div></details>';}
 function firstN(list,n,k,row){var rest=list.slice(n);return list.slice(0,n).map(row).join("")+(rest.length?'<details class="more-notes"'+(S.open&&S.open[k]?" open":"")+' data-more="'+esc(k)+'"><summary>Voir '+(rest.length>1?"les "+rest.length+" autres":"1 autre")+'</summary>'+rest.map(row).join("")+'</details>':'');}
 /* ------------------------------------------------------------ brouillons des formulaires (0.33.0) */
 /* Ce qui est tapé reste sur l'appareil (14 jours au plus) ; rien n'est envoyé avant le bouton du formulaire. */
@@ -1351,7 +1408,7 @@ var TOURS={
  equipe:[[".team-now","Le défi de l’équipe","Une mission commune à tous les élèves. Coche « J’ai fait ma part » quand c’est fait."],[".team-gauge","La jauge de l’équipe","Elle se remplit quand chacun a fait sa part. Défi réussi : sceau 絆 pour toute l’équipe."]],
  livres:[[".rsave","Tout se garde tout seul","Pas de bouton « Enregistrer » : ce que tu écris est gardé au fur et à mesure. Tu peux sortir quand tu veux."],[".rnums","Une partie à la fois","Touche un numéro pour aller à cette partie. ✓ : partie remplie."],[".read-card","Ton livre en cours","« Mon carnet » pour noter les personnages, les lieux et les chapitres. « Ma fiche » se remplit en partie toute seule avec ton carnet."],[".bk-tabs","Carnet ou fiche","Passe de ton carnet à ta fiche de lecture d’un toucher."],[".cparts","Les parties du carnet","Va directement aux personnages, aux lieux, aux chapitres ou aux passages clés."],[".carnet-out","Imprimer","Ton carnet entier, rangé dans l’ordre des chapitres : sur papier, en PDF ou en Word."],[".lus","Tes livres lus","Touche un livre pour retrouver son carnet et sa fiche. Chaque livre fini compte pour tes badges."],["[data-rstart]","Commencer un livre","Un nouveau livre ? Ouvre son carnet de lecture."]],
  parcours:[[".dossier-hero","Ta carte d’élève","Ton grade, et le nombre de semaines tenues pour atteindre le suivant."],[".col-btn","Ta couleur","Choisis parmi 19 couleurs. Toute la page change, et tu peux recommencer quand tu veux."],[".wkcard","Ta semaine","Les missions faites, en nombre et en pourcentage. À 80 %, la semaine est tenue. Touche la carte pour voir le calcul."],[".grow","Les six grades","De Recrue à Maître. Touche un grade pour savoir ce qu’il demande. Tu ne perds jamais un grade."],[".goals","Ton objectif","Donné par tes professeurs ou tes parents. Coche-le quand tu l’as tenu cette semaine."],[".pc-line","Le reste, à ouvrir","Messages de ton mentor, retours de tes professeurs, sceaux, promotions : touche une ligne pour la lire. « Nouveau » signale ce que tu n’as pas encore ouvert."]],
- conseils:[[".tipfilter","Choisir un thème","« Du jour » propose les conseils du moment : devoirs en semaine, révisions le samedi, organisation le dimanche, lecture en vacances. Les autres boutons montrent tous les conseils d’un thème."],[".tips-list","Les conseils","Tout se lit en faisant défiler. Un professeur ou un livre est cité quand le conseil vient de lui."]],
+ conseils:[[".tip-day","Le conseil du jour","Un seul conseil à lire. Il change chaque jour : pour les devoirs en semaine, les révisions le samedi, l’organisation le dimanche."],[".tips-th","Tu cherches un conseil précis ?","Touche ce que tu es en train de faire. Dans la liste, touche un titre pour lire le conseil."],[".tips-one","Les conseils","Touche un titre pour lire le conseil ; il se referme quand tu en ouvres un autre."]],
  parents:[[".weekbar","La semaine","Les flèches ‹ › passent à la semaine d’avant ou d’après. Dessous : la part des missions faites et les épreuves à 7 jours."],[".alerts-card:not(.syncbox)","À vérifier","Ce que le planning n’a pas pu placer ou trouve anormal : à régler avec l’enfant, ou à signaler au professeur. Les enfants ne voient pas ces alertes. Touchez une ligne pour lire le détail, puis « Traitée » : elle passe dans l’historique et ne revient que si son contenu change. « Synchro trop ancienne » s’affiche tout en haut et disparaît seule à la synchro suivante."],[".kidcards","Les enfants aujourd’hui","Ce qui reste à faire et la prochaine épreuve. Touchez une carte pour ouvrir sa journée."],[".ptabs","Quatre onglets","L’espace Parents est rangé en quatre onglets : Semaine, Enfants, Retours et conseils, Actions. Un chiffre signale ce qui attend votre réponse."],[".bilan-cta","Le bilan de la semaine","Le dimanche, faites le point en famille. Le week-end, il remonte juste sous les enfants."],[".ovcard","Avancement de la semaine","Le pourcentage de missions faites, jour par jour et pour chaque enfant."],[".hardcard","Points difficiles","Les missions que les enfants ont notées difficiles, avec un conseil pour vous. Touchez pour déplier."],[".methcard","Méthodes de travail","Comment les enfants ont révisé. Une méthode trop passive est signalée."],["#tour-btn","Revoir la visite","Le bouton Aide (l’ampoule) relance la visite de chaque écran."]],
  "parents-enfants":[[".mis-par","Missions proposées","Les missions que les enfants veulent ajouter à leur planning. « Tout accepter » valide toute la liste d’un enfant ; « Modifier » change la date ou la consigne avant d’accepter."],[".pend-ideas:not([data-misk])","Idées à valider","Les idées proposées par les enfants : choisissez une date, puis acceptez ou refusez. « Modifier » permet une contre-proposition : changez le titre, les précisions ou la date, ajoutez un mot si vous voulez, et votre version vaut directement. L’enfant voit son idée et la vôtre."],["h2=Bibliothèque","La bibliothèque","Les livres lus et la lecture en cours de chaque enfant."],["h2=Missions ajoutées","Missions ajoutées à la main","Les missions que vous avez saisies vous-même : touchez une ligne pour l’ouvrir. Modifier ou supprimer change tout de suite la journée de l’enfant. Les passées sont repliées en bas."],[".seals-card","Sceaux et messages du mentor","Touchez une ligne pour corriger ou supprimer un sceau ou un message déjà donné."]],
  "parents-retours":[[".notes-card","Retours des professeurs","Les trois plus récents par enfant ; touchez une ligne pour le détail, « Voir les autres » pour la suite."],[".ptips-card","Conseils pour les parents","Un conseil par semaine, et tous les autres dépliables. Les enfants ne les voient pas."],[".tips-card","Conseils de la famille","Ceux que vous avez ajoutés : professeurs, livres de méthode."]],
@@ -1439,7 +1496,7 @@ function render(){if(S.gone)return;
  else if(v==="parents")h+=renderParents(false);
  else if(v==="parametres")h+=renderSettings(false);
  else if(v==="accueil")h+=renderHome();
- else h+=renderTips(plan);
+ else h+=renderTips();
  h+=ori?legalLinks("primaire"):footer();
  if(ori&&S.focus)h+=renderOriFocus(c);
  else if(c&&S.focus)h+=renderFocus(c);
@@ -1613,6 +1670,9 @@ function renderLibrary(c){
  h+='<section class="card side-card">'+(S.bookOpen?bookForm(c.id):'<button class="cta sec-cta" type="button" data-act="book-open">J’ai fini un livre (sans carnet)</button>')+'</section>';
  return h+'</div>';
 }
+/* le conseil d'une mission, et le chemin vers les autres (le retour ramène à la mission) */
+function tipMis(t,k){var th=TIP_TH.filter(function(x){return x[0]===k;})[0];
+ return '<div class="tipbox ctx"><span class="tip-src">'+esc(tipSrcLabel(t))+'</span><b>'+esc(t.title)+'</b><span class="tip-b">'+esc(t.body)+'</span>'+(th?'<button type="button" class="linkbtn tip-more" data-tipgo="'+th[1]+'">'+th[4]+' ›</button>':'')+'</div>';}
 function renderFocus(c){
  var tasks=tasksOf(c.id,S.day);var i=-1;tasks.forEach(function(b,j){if(keyOf(b)===S.focus)i=j;});
  if(i<0){S.focus=null;return "";}
@@ -1622,8 +1682,8 @@ function renderFocus(c){
  if(b.k==="rel"&&b.rel)h+=renderRel(b.rel)+'<p class="st-d">Touche chaque matière quand elle est relue.</p>';
  var lrm=b.k==="rev"&&!done?lastRevMethods(c.id):[];
  if(lrm.length>=2&&lrm.every(function(x){return x.v.m.length&&x.v.m.every(function(k){return k==="relu";});}))h+='<div class="tipbox coach"><b>Coup de pouce</b><span>Tes dernières révisions : seulement relire le cours. Cette fois, essaie de te faire interroger ou de refaire des exercices sans la correction : c’est plus efficace pour retenir.</span></div>';
- var ft=done?null:tipFor(c.id,b.k==="lec"?"lec":b.k==="app"?"app":b.k==="rev"?"rev":b.k==="dev"?"dev":"x",(new Date(TODAY+"T12:00:00").getDate())+i);
- if(ft)h+='<div class="tipbox ctx"><span class="tip-src">'+esc(tipSrcLabel(ft))+'</span><b>'+esc(ft.title)+'</b><span>'+esc(ft.body)+'</span></div>';
+ var ft=done?null:tipForTask(c,b);
+ if(ft)h+=tipMis(ft,b.k==="rel"?"app":b.k);
  if(!done&&b.k==="rev")h+='<div class="tipbox">'+stampHtml(34,"努")+'<span>Une épreuve bien préparée, un vrai effort ? Ton mentor peut te remettre le sceau de l’effort.</span></div>';
  else if(!done&&b.k==="dev")h+='<div class="tipbox">'+stampHtml(34)+'<span>Bloqué ? Note ta question pour la poser au professeur.</span></div>';
  h+='</div><footer>';
@@ -2079,19 +2139,24 @@ root.addEventListener("change",function(e){var x=e.target,k;if(!x||!x.getAttribu
  if((k=x.getAttribute("data-hv"))){var hr=x.value;famSet("vacances",function(v){v.horaires_vacances=Object.assign({lever:"9h30",coucher:"23h30"},v.horaires_vacances);v.horaires_vacances[k]=hr;});reFocus("#"+x.id);return;}
  if((k=x.getAttribute("data-vacact"))){var p=k.split("|"),on=x.checked,c=child(p[0]),a=c&&(c.activities||[])[+p[1]];if(!a)return;
   famSet("vacances",function(v){(v.children||[]).forEach(function(z){if(z.id===p[0])(z.activities||[]).forEach(function(b){if(b.label===a.label&&String(b.wd)===String(a.wd)&&b.start===a.start){if(on)b.vacances=true;else delete b.vacances;}});});});reFocus('[data-vacact="'+k+'"]');}});
-/* « Du jour » suit le jour, pas l'enfant (écran ouvert à tous) : 3 conseils d'un thème, qui tournent d'un jour à l'autre. */
-function tipsNow(){var o=offOf(TODAY),wd=new Date(TODAY+"T12:00:00").getDay();
- var m=(o&&o.k==="vac")||weekNeutral(planOf(TODAY))?["lec","Pour les vacances"]:wd===6?["rev","Pour ce samedi"]:wd===0?["general","Pour ce dimanche"]:["dev","Pour ce soir"];
- var l=allTips(null).filter(function(t){return t.moments.indexOf(m[0])>=0;}),dn=Math.floor(new Date(TODAY+"T12:00:00").getTime()/86400000),out=[],i;
- if(m[0]==="general"){var r=l.filter(function(t){return t.title==="Le rituel du dimanche";})[0];if(r){out.push(r);l=l.filter(function(t){return t!==r;});}}
- for(i=0;l.length&&out.length<3&&i<l.length;i++)out.push(l[(dn*3+i)%l.length]);
- return {k:m[0],t:m[1]+" · "+noteLabel(MOMENTS,m[0]),list:out};}
-function tipRead(t){return '<article class="tip src-'+esc(t.src)+'"><h3>'+esc(t.title)+'</h3><p>'+esc(t.body)+'</p>'+(t.src==="academie"?'':'<small>'+esc(tipSrcLabel(t))+(t.subject?' · '+esc(t.subject):'')+'</small>')+'</article>';}
-function renderTips(plan){
- var cur=S.tipFilter,now=cur==="jour"?tipsNow():null,list=now?now.list:allTips(null).filter(function(t){return t.moments.indexOf(cur)>=0;});
- var h='<div class="narrow conseils" style="--child:#0D3B45;--ctxt:#FFFFFF;--childfg:#0D3B45"><section class="hero" style="background-color:#0D3B45;color:#FFFFFF"><h1>Bien apprendre, bien s’organiser</h1></section>';
- h+='<nav class="tipfilter" aria-label="Choisir un thème">'+[["jour","Du jour"]].concat(MOMENTS).map(function(m){return '<button type="button" class="btn'+(cur===m[0]?"":" sec")+'" data-tipf="'+m[0]+'" aria-pressed="'+(cur===m[0])+'">'+m[1]+'</button>';}).join("")+'</nav>';
- h+='<h2 class="tips-h" id="tips-h">'+esc(now?now.t:noteLabel(MOMENTS,cur)+" ("+list.length+")")+'</h2><div class="tips-list">'+list.map(tipRead).join("")+'</div></div>';
+/* 0.46.0 : à l'ouverture, un seul conseil à lire (il suit le jour, pas l'enfant : écran ouvert à tous), puis cinq lignes. Chaque thème a son adresse. */
+function tipToday(){var o=offOf(TODAY),wd=new Date(TODAY+"T12:00:00").getDay(),dn=Math.floor(new Date(TODAY+"T12:00:00").getTime()/86400000);
+ if((o&&o.k==="vac")||weekNeutral(planOf(TODAY))){var v=VAC_TIPS[dn%VAC_TIPS.length];return {lab:"Conseil du jour · vacances",t:{id:"vac",title:v[0],body:v[1],src:"academie",subject:""}};}
+ var m=wd===6?"rev":wd===0?"general":"dev",l=themeTips(m).filter(function(t){return !t.pri;});
+ var r=wd===0?l.filter(function(t){return t.id==="dim";})[0]:null;
+ return {lab:"Conseil du jour",t:r||l[dn%l.length]};}
+function tipKey(){var k=(location.hash||"").replace("#","").split("/");return k[0]==="conseils"&&TIP_TH.filter(function(x){return x[1]===k[1];})[0]||null;}
+/* une ligne = un titre ; toucher ouvre le texte, et referme le précédent */
+function tipLine(t,g){return openLine(g+"-"+t.id,'<b>'+esc(t.title)+'</b>'+(t.src==="academie"?(t.pri?'<small>Pour le primaire</small>':''):'<small>'+esc(tipSrcLabel(t))+(t.subject?' · '+esc(t.subject):'')+'</small>'),'<p class="tip-b">'+esc(t.body)+'</p>',"","","tl");}
+function renderTips(){
+ var th=tipKey(),h='<div class="narrow conseils" style="--child:#0D3B45;--ctxt:#FFFFFF;--childfg:#0D3B45">',top=function(b,t){return '<section class="hero set-hero" style="background-color:#0D3B45;color:#FFFFFF">'+b+'<h1>'+t+'</h1></section>';};
+ var mis=S.tipRet?'<button class="set-back" type="button" data-tipret="1">← Ma mission</button>':'';
+ if(th){var l=themeTips(th[0]);
+  return h+top(mis||goBtn("set-back","#conseils","← Conseils",{back:1}),th[2])+'<section class="card tips-one" data-one="1">'+l.map(function(t){return tipLine(t,"tp");}).join("")+'</section>'+(mis?goBtn("linkbtn tip-all","#conseils","Tous les conseils"):'')+'</div>';}
+ var d=tipToday();
+ h+=top(mis,"Bien apprendre, bien s’organiser");
+ h+='<article class="card tip-day src-'+esc(d.t.src)+'"><span class="tip-src">'+esc(d.lab)+'</span><h2>'+esc(d.t.title)+'</h2><p class="tip-b">'+esc(d.t.body)+'</p>'+(d.t.src==="academie"?'':'<small>'+esc(tipSrcLabel(d.t))+(d.t.subject?' · '+esc(d.t.subject):'')+'</small>')+'</article>';
+ h+='<nav class="tips-th" aria-label="Choisir un thème">'+TIP_TH.map(function(x){return goBtn("pline setrow","#conseils/"+x[1],picto(x[3],36)+'<span class="al-t">'+x[2]+'</span><span class="chev" aria-hidden="true">›</span>');}).join("")+'</nav></div>';
  return h;
 }
 
@@ -2347,6 +2412,8 @@ function renderOriFocus(c){
  var ok=isDoneB(b),dt=b.d&&b.k!=="cor"?b.d:ORI_HELP[b.k]||"",tm=S.tm&&S.tm.id===b.id?S.tm:null;
  var h='<div class="focus-bg" data-fclose="1"></div><div class="focus ofocus" role="dialog" aria-modal="true" aria-labelledby="f-title">'+close+'<div class="fbody">'+picto(pictoName(b)||"Devoir",112)+'<h2 id="f-title">'+esc(b.l)+'</h2>'+(dt?'<p>'+esc(dt)+'</p>':'');
  if(b.min&&!ok)h+='<div class="otm" id="otm">'+oriTimer(tm,b.min)+'</div><button type="button" class="cta sec" data-ori="'+(tm?"stop":"tm|"+b.min)+'">'+(tm?"Arrêter le minuteur":"Lancer "+b.min+" minutes")+'</button>';
+ var pt=!ok&&(b.k==="rev"||b.k==="app"||(b.k==="dev"&&/^k/.test(tipIds(b,true)[0])))?tipForTask(c,b):null;
+ if(pt)h+='<div class="tipbox ctx otip"><span class="tip-src">Une astuce</span><b>'+esc(pt.title)+'</b><span class="tip-b">'+esc(pt.body)+'</span></div>';
  if(c.coche==="parent"&&!ok)h+='<p class="opar"><b>Montre ton travail à un parent.</b> Touchez le bouton ensemble.</p>';
  return h+'</div><footer>'+(ok?'<p class="odone">✓ C’est fait, bravo !</p><button type="button" class="cta sec" data-ori="undo|'+esc(b.id)+'">Pas encore fait</button>':'<button type="button" class="cta" data-fdone0 data-ori="done|'+esc(b.id)+'">C’est fait !</button>')+'</footer></div>';}
 function oriTimer(tm,min){var tot=min*60,left=tm?Math.max(0,Math.round((tm.end-Date.now())/1000)):tot,f=left/tot,c=2*Math.PI*54,mm=Math.ceil(left/60);
@@ -2671,7 +2738,7 @@ root.addEventListener("click",function(e){
  var sc=e.target.closest&&e.target.closest("a.sec");if(sc&&!sc.hasAttribute("data-ori")&&!e.ctrlKey&&!e.metaKey){var sh=sc.getAttribute("href");
   if(sh==="#"+curView()){S.day=defaultDay();saveDay(S.day);}else if(/\/semaine$/.test(sh))S.wk=defaultDay();
   if(sh===location.hash){e.preventDefault();S.ask=null;hideUndo();S.mis=null;S.ideaOpen=false;render();window.scrollTo(0,0);var sa=document.querySelector('a.sec[href="'+sh+'"]');if(sa)sa.focus({preventScroll:true});}return;}
- var t=e.target.closest("[data-legal],[data-legtab],[data-legback],[data-today],[data-col],[data-mycol],[data-okx],[data-okagain],[data-mistab],[data-misok],[data-misall],[data-misedit],[data-misno],[data-misdel],[data-ori],[data-kd],[data-mtab],[data-brdel],[data-rgo],[data-rback],[data-rjump],[data-cpart],[data-radd],[data-carnetword],[data-rstart],[data-rdel],[data-rdrop],[data-rfinish],[data-tipf],[data-grade],[data-th],[data-zone],[data-sundo],[data-imp],[data-edittip],[data-deltip],[data-note2tip],[data-mopen],[data-mtog],[data-mmin],[data-msave],[data-mskip],[data-ideaok],[data-ideano],[data-ideaedit],[data-ideaeditno],[data-alertok],[data-alertundo],[data-editnote],[data-delnote],[data-editstamp],[data-delstamp],[data-wmode],[data-boost],[data-unboost],[data-editteam],[data-delteam],[data-editmsg],[data-delmsg],[data-rate],[data-rateopen],[data-point],[data-ptclose],[data-ptok],[data-wstep],[data-undo],[data-read],[data-msgopen],[data-askpick],[data-focus],[data-fclose],[data-fdone],[data-fundo],[data-fnext],[data-cancel],[data-uncancel],[data-delbook],[data-view],[data-day],[data-id],[data-go],[data-week],[data-act],[data-delidea],[data-editx],[data-delx],[data-xfilter]");if(!t)return;
+ var t=e.target.closest("[data-legal],[data-legtab],[data-legback],[data-today],[data-col],[data-mycol],[data-okx],[data-okagain],[data-mistab],[data-misok],[data-misall],[data-misedit],[data-misno],[data-misdel],[data-ori],[data-kd],[data-mtab],[data-brdel],[data-rgo],[data-rback],[data-rjump],[data-cpart],[data-radd],[data-carnetword],[data-rstart],[data-rdel],[data-rdrop],[data-rfinish],[data-tipgo],[data-tipret],[data-grade],[data-th],[data-zone],[data-sundo],[data-imp],[data-edittip],[data-deltip],[data-note2tip],[data-mopen],[data-mtog],[data-mmin],[data-msave],[data-mskip],[data-ideaok],[data-ideano],[data-ideaedit],[data-ideaeditno],[data-alertok],[data-alertundo],[data-editnote],[data-delnote],[data-editstamp],[data-delstamp],[data-wmode],[data-boost],[data-unboost],[data-editteam],[data-delteam],[data-editmsg],[data-delmsg],[data-rate],[data-rateopen],[data-point],[data-ptclose],[data-ptok],[data-wstep],[data-undo],[data-read],[data-msgopen],[data-askpick],[data-focus],[data-fclose],[data-fdone],[data-fundo],[data-fnext],[data-cancel],[data-uncancel],[data-delbook],[data-view],[data-day],[data-id],[data-go],[data-week],[data-act],[data-delidea],[data-editx],[data-delx],[data-xfilter]");if(!t)return;
  if(t&&t.hasAttribute("data-mtab")){S.mTab=t.getAttribute("data-mtab");render();var mb=document.querySelector('[data-mtab="'+S.mTab+'"]');if(mb)mb.focus();return;}
  if(t.hasAttribute("data-ori")){oriClick(t);return;}
  if(t&&t.hasAttribute("data-kd")){kdClick(t);return;}
@@ -2729,7 +2796,8 @@ root.addEventListener("click",function(e){
  if(t.hasAttribute("data-rate")){var rid=t.getAttribute("data-rate"),rn=+t.getAttribute("data-n");if(rn)setDiff(rid,rn);S.rate=null;if(S.ask&&S.ask.id===rid)S.ask=null;var cvr=child(curView()),bkr=cvr&&blockById(cvr.id,rid);
   if(S.focus&&S.askFocus===rid){S.askFocus=null;if(bkr&&METH_KINDS[bkr.k]&&!S.meth[rid])S.methFocus=rid;else{var nxr=cvr?nextTask(cvr.id,S.day):null;S.focus=nxr?keyOf(nxr):null;if(!nxr)S.msg.global={t:"Journée bouclée ! Tout est fait pour aujourd’hui.",e:false};}render();return;}
   if(bkr&&METH_KINDS[bkr.k]&&!S.meth[rid]&&!S.focus)S.methOpen=rid;render();return;}
- if(t.hasAttribute("data-tipf")){S.tipFilter=t.getAttribute("data-tipf");render();var tb=document.querySelector('[data-tipf="'+S.tipFilter+'"]'),th=document.getElementById("tips-h");if(tb)tb.focus({preventScroll:true});if(th){var nv=document.querySelector(".tipfilter").getBoundingClientRect(),dy=th.getBoundingClientRect().top-nv.bottom;if(dy<0)window.scrollBy(0,dy-8);}return;}
+ if(t.hasAttribute("data-tipgo")){S.tipRet={h:location.hash,f:S.focus,d:S.day};rGo("#conseils/"+t.getAttribute("data-tipgo"));return;}
+ if(t.hasAttribute("data-tipret")){if(S.tipRet)rBack(S.tipRet.h);return;}
  if(t.hasAttribute("data-grade")){var gi=+t.getAttribute("data-grade");S.gSel={c:curView(),i:gi};render();var gb=document.querySelector('[data-grade="'+gi+'"]');if(gb)gb.focus({preventScroll:true});return;}
  if(settingsClick(t))return;
  if(t.hasAttribute("data-edittip")){S.editTip=t.getAttribute("data-edittip");S.tipDraft=null;goForm("tipf","c"+S.editTip);return;}
@@ -2832,9 +2900,9 @@ root.addEventListener("keydown",function(e){
  if(e.key==="Tab"&&(S.focus||S.point)){var dlg=document.querySelector(".focus");if(dlg){var fs=[].slice.call(dlg.querySelectorAll('button,a[href],input,select,textarea,[tabindex]:not([tabindex="-1"])')).filter(function(x){return !x.disabled&&x.offsetParent!==null;});
   if(fs.length){var f0=fs[0],fl=fs[fs.length-1];if(!dlg.contains(document.activeElement)){e.preventDefault();f0.focus();return;}if(e.shiftKey&&document.activeElement===f0){e.preventDefault();fl.focus();return;}if(!e.shiftKey&&document.activeElement===fl){e.preventDefault();f0.focus();return;}}}}
  if(e.key==="Escape"&&S.focus){var fk=S.focus;S.focus=null;render();var back=document.querySelector('[data-focus="'+(fk||"").replace(/"/g,'\\"')+'"]');if(back)back.focus();return;}if(e.key==="Escape"&&S.bookOpen&&e.target.closest&&e.target.closest("#bookf")){S.bookOpen=false;render();var ob=document.querySelector('[data-act="book-open"]');if(ob)ob.focus();}});
-window.addEventListener("hashchange",function(){S.legIn=true;POS[HK]=window.scrollY;var vu=histKey()?POS[histKey()]:null;histSet();S.pmenu=false;S.colOpen=false;S.ret=S.retNext||null;S.retNext=null;if(S.okKeep)S.okKeep=false;else S.okb=null;if(S.sstKeep)S.sstKeep=false;else{S.sst=null;S.sUndo=null;}S.kdErr=null;S.imp=null;S.gSel=null;S.tipFilter="jour";if(RHIST.length&&RHIST[RHIST.length-1]===location.hash)RHIST.pop();rFlush();S.confBack=null;closeDel();S.rstartOpen=false;S.ideaOpen=false;S.mis=null;S.misEdit=null;var hv=(location.hash||"").replace("#","").split("/")[0];if(hv&&hv!=="parametres"&&hv!=="conseils")lsSet("kotsu-view",hv);S.bookOpen=false;S.focus=null;S.point=null;S.ask=null;S.askFocus=null;S.methFocus=null;S.oriP=null;if(S.undoKeep)S.undoKeep=false;else hideUndo();render();var ar=S.afterRender&&document.getElementById(S.afterRender);S.afterRender=null;if(ar)(ar.closest("details")||ar).scrollIntoView({block:"start"});else window.scrollTo(0,vu||0);
+window.addEventListener("hashchange",function(){S.legIn=true;POS[HK]=window.scrollY;var vu=histKey()?POS[histKey()]:null;histSet();S.pmenu=false;S.colOpen=false;S.ret=S.retNext||null;S.retNext=null;if(S.okKeep)S.okKeep=false;else S.okb=null;if(S.sstKeep)S.sstKeep=false;else{S.sst=null;S.sUndo=null;}S.kdErr=null;S.imp=null;S.gSel=null;if(RHIST.length&&RHIST[RHIST.length-1]===location.hash)RHIST.pop();rFlush();S.confBack=null;closeDel();S.rstartOpen=false;S.ideaOpen=false;S.mis=null;S.misEdit=null;var hv=(location.hash||"").replace("#","").split("/")[0];if(hv&&hv!=="parametres"&&hv!=="conseils")lsSet("kotsu-view",hv);S.bookOpen=false;S.focus=null;if(S.tipRet&&hv!=="conseils"){if(location.hash===S.tipRet.h&&S.tipRet.d===S.day)S.focus=S.tipRet.f;S.tipRet=null;}if(hv==="conseils"&&S.open)Object.keys(S.open).forEach(function(k){if(k.indexOf("lo-tp-")===0)delete S.open[k];});S.point=null;S.ask=null;S.askFocus=null;S.methFocus=null;S.oriP=null;if(S.undoKeep)S.undoKeep=false;else hideUndo();render();var ar=S.afterRender&&document.getElementById(S.afterRender);S.afterRender=null;if(ar)(ar.closest("details")||ar).scrollIntoView({block:"start"});else window.scrollTo(0,vu||0);
  var al=S.afterLine;S.afterLine=null;if(al)showLine(al);var af=S.afterFocus&&document.querySelector(S.afterFocus);S.afterFocus=null;if(af)af.focus({preventScroll:true});});
-document.addEventListener("toggle",function(e){var d=e.target;if(d&&d.getAttribute&&d.getAttribute("data-more")){S.open=S.open||{};S.open[d.getAttribute("data-more")]=d.open;if(d.open)pcSeen(d.getAttribute("data-more"));}},true);
+document.addEventListener("toggle",function(e){var d=e.target;if(d&&d.getAttribute&&d.getAttribute("data-more")){S.open=S.open||{};S.open[d.getAttribute("data-more")]=d.open;if(d.open){pcSeen(d.getAttribute("data-more"));var un=d.closest("[data-one]");if(un)[].forEach.call(un.querySelectorAll("details[open]"),function(o){if(o!==d)o.open=false;});}}},true);
 
 /* ------------------------------------------------------------ démarrage */
 if(DEMO){if(/[?&]connexion\b/.test(location.search))renderLogin();else if(/[?&]neuve\b/.test(location.search))demoVide();else loadAll();}   /* neuve : une famille qui vient d'arriver */
@@ -2845,5 +2913,5 @@ else{
 }
 if("serviceWorker" in navigator&&!/localhost|127\.0\.0\.1/.test(location.hostname)||("serviceWorker" in navigator&&/[?&]sw=1/.test(location.search))){try{navigator.serviceWorker.register(location.pathname.indexOf("/preview/")>=0?"../sw.js":"sw.js").catch(function(){});}catch(e){}}
 // recette : accès au lecteur de la saisie rapide, en mode démo seulement (aucune donnée de la famille)
-if(DEMO)window.KZT={S:S,ori:{next:oriSeq,all:oriAll,state:oriState,model:oriModel},weekNeed:weekNeed,weekCalc:weekCalc,render:function(){render();},parseBulk:parseBulk,today:function(d){var o=TODAY;if(d)TODAY=d;return o;},inTeam:inTeam,teamWon:teamWon,clearMsg:function(){S.msg={};}};
+if(DEMO)window.KZT={S:S,tip:tipForTask,ori:{next:oriSeq,all:oriAll,state:oriState,model:oriModel},weekNeed:weekNeed,weekCalc:weekCalc,render:function(){render();},parseBulk:parseBulk,today:function(d){var o=TODAY;if(d)TODAY=d;return o;},inTeam:inTeam,teamWon:teamWon,clearMsg:function(){S.msg={};}};
 })();

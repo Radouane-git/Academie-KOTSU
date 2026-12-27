@@ -199,11 +199,16 @@ Depuis la 0.21, quatre onglets (adresses `#parents`, `#parents/enfants`, `#paren
 
 ## 4 bis. Conseils
 
-- Écran **Conseils** : conseils de l'Académie + conseils de la famille (professeurs, fiches de livres reformulées).
-  Depuis la 0.34, « Du jour » est choisi à l'ouverture : 3 conseils au plus, qui tournent, sur le thème du moment (devoirs du
-  lundi au vendredi, révisions le samedi, organisation le dimanche, lecture en vacances). Un bouton par thème (organisation,
-  devoirs, révisions, leçons, lecture) ; les textes sont lisibles sans toucher ; la source n'apparaît que si elle est particulière.
-- Un conseil adapté s'affiche dans l'écran « mission en cours » ; « Conseil de la semaine » sur l'accueil.
+- Écran **Conseils** (refait en 0.46) : conseils de l'Académie + conseils de la famille (professeurs, fiches de livres reformulées).
+  À l'ouverture, **un seul conseil du jour** (devoirs du lundi au vendredi, révisions le samedi, le rituel le dimanche, un conseil de vacances pendant les
+  vacances), puis **cinq lignes** : contrôle, leçon, devoirs, lecture, organisation. Adresses : `#conseils/controle`, `/lecon`, `/devoirs`, `/lecture`,
+  `/organisation`. Dans un thème : des titres ; un seul conseil ouvert à la fois ; la source n'apparaît que si elle est particulière.
+- Un conseil est dans **un seul thème**, six au plus par thème (hors famille). Table `TIPS` : repère, titre, texte, thème, niveau (tous, collège-lycée,
+  primaire), sources. Un conseil de la famille va dans le premier thème précis coché, sinon Organisation.
+- **Sur l'écran d'une mission** (0.46), le conseil dépend du travail demandé (`tipIds`) : fiche, exercices, interrogation, relecture du matin, leçon,
+  récitation, dictée, rédaction, vocabulaire d'une langue, lecture, « Relire les leçons ». Même conseil toute la journée ; une mission sur trois montre un conseil de
+  la famille. « D'autres conseils pour… » ouvre le thème, « ← Ma mission » ramène à la mission. Atelier d'origami : « Une astuce », sans lien, seulement quand
+  un conseil précis existe. « Conseil de la semaine » sur l'accueil.
 - Les parents ajoutent, modifient, suppriment les conseils (Parents) ; un retour de professeur peut devenir un conseil.
 - Règle : écrire les conseils avec ses mots, ne jamais recopier de passages de livres.
 - **Conseils pour les parents** (0.13) : rubrique de l’espace Parents, jamais affichée aux enfants (ni onglet Conseils,

@@ -19,6 +19,7 @@ python3 tests/recette_missions_jour.py      # une mission saisie à la main n'ap
 python3 tests/recette_renommage.py           # Kizuna → KOTSU : rien de perdu sur l'appareil, ancienne adresse renvoyée à la nouvelle (sert lui-même le site)
 python3 tests/recette_protections.py         # 0.41 : rien chez Google ni jsDelivr, vraies polices hors ligne, kanji présents, consignes, sauvegarde protégée
 python3 tests/recette_reperes.py             # 0.40 : mission du moment, retour au jour même, « retour » du téléphone, confirmations, comptes, emploi du temps, version, 19 couleurs (démo recalculée au 15/12/2026)
+python3 tests/recette_conseils.py            # 0.46 : un conseil du jour et cinq lignes, un contrôle en 2 touchers, le bon conseil par type de mission, retour à la mission, primaire, parents
 python3 tests/recette_carnet.py              # fiche du carnet de lecture : ordre des chapitres et des pages, impression sans boutons, fichier Word (téléphone et ordinateur)
 ```
 

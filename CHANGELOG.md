@@ -5,6 +5,20 @@ Numérotation : `MAJEUR.MINEUR.CORRECTIF` (ex. 0.2.1).
 - **mineur** (0.**2**.0) : une nouveauté (un réglage, un écran, une règle de planning) ;
 - **majeur** (**1**.0.0) : la version jugée stable après plusieurs semaines d'usage réel.
 
+## [0.46.0] – 2026-12-27
+
+**Le bon conseil sur chaque mission, et des Conseils plus simples à parcourir.** Aucun bloc SQL.
+- **Sur l'écran d'une mission**, le conseil dépend de ce qu'on y fait : faire la fiche, s'entraîner, se faire interroger, relire le matin, apprendre une leçon,
+  réciter, une dictée, une rédaction, du vocabulaire, une lecture. « Relire les leçons » a aussi le sien. Une mission garde le même conseil toute la journée.
+- Un lien ouvre d'autres conseils sur le même sujet ; « ← Ma mission » (ou le « retour » du téléphone) ramène à la mission.
+- **13 nouveaux textes** de méthode, courts, avec une action concrète. Quatre anciens conseils qui disaient la même chose sont retirés.
+- **Écran Conseils** : un seul conseil du jour à lire, puis cinq lignes (« J'ai un contrôle bientôt », « J'apprends une leçon », « Je fais mes devoirs »,
+  « Je lis un livre », « Je m'organise »). Dans un thème, des titres seulement ; un toucher ouvre le texte et referme le précédent. Chaque thème a son adresse.
+- **Primaire** : une petite astuce dans l'atelier d'origami, pour une leçon, une révision, une dictée ou une rédaction.
+- **Parents → Retours et conseils** : les conseils pour les parents se parcourent de la même façon.
+- Les conseils ajoutés par la famille s'affichent sur une mission sur trois (avant, une sur deux).
+- Tests : `tests/recette_conseils.py` (nouveau).
+
 ## [0.45.0] – 2026-12-27
 
 **Les règles du jeu écrites, et un e-mail si la synchro ne passe plus.** Un bloc SQL à lancer : « v0.45.0 », en fin de `supabase/schema.sql`.

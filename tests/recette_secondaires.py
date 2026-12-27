@@ -53,21 +53,10 @@ async def demo(b):
     for k in ("leo", "ines", "sarah"):
         await go(k + "/parcours"); m = (await T(".wkcard b")).split(":")[1].split("mission")[0].split("/"); await go(k + "/semaine"); g = (await T(".gl-num b")).split()
         ok(f"Même nombre de missions dans Mon parcours et Ma semaine ({k})", (int(m[0]), int(m[1])) == (int(g[0]), int(g[-1])), [m, g])
-    # ---- Conseils
+    # ---- Conseils (refaits en 0.46 : le détail est dans recette_conseils.py)
     await go("accueil"); ok("Accueil : un seul lien vers les Conseils (hors menu)", await pg.locator("#root a[href='#conseils']").count() == 1)
-    await go("conseils"); ok("Conseils : un écran et demi au plus", await pg.evaluate(HAUT) <= 844 * 1.5, await pg.evaluate(HAUT))
-    for j, titre in [("2026-12-15", "Pour ce soir · Devoirs"), ("2026-12-19", "Pour ce samedi · Révisions"), ("2026-12-20", "Pour ce dimanche · Organisation"), ("2026-12-09", "Pour les vacances · Lecture"), ("2026-12-13", "Pour les vacances · Lecture")]:
-        await pg.evaluate("j=>{KZT.today(j);KZT.render()}", j); n = await pg.locator(".tips-list .tip p:visible").count()
-        ok(f"Conseils du jour, {j} : {titre}", await T("#tips-h") == titre and 1 <= n <= 3, [await T("#tips-h"), n])
-        if j == "2026-12-20": ok("Conseils : le rituel du dimanche en premier", "Le rituel du dimanche" in await pg.locator(".tips-list .tip").first.inner_text())
-    await pg.evaluate("()=>{KZT.today('2026-12-15');KZT.render()}")
-    await pg.locator("[data-tipf=rev]").click(); await pg.evaluate("scrollTo(0,500)"); await pg.wait_for_timeout(150)
-    q = await pg.evaluate("()=>{const a=document.querySelector('.topbar').getBoundingClientRect(),b=document.querySelector('.tipfilter').getBoundingClientRect();return [a.bottom,b.top,scrollY]}")
-    ok("Conseils : les boutons restent en haut quand on fait défiler", q[2] > 100 and abs(q[0] - q[1]) <= 1, q)
-    await pg.locator("[data-tipf=app]").click(); await pg.wait_for_timeout(150)
-    ok("Conseils : changer de thème montre le premier conseil", await pg.evaluate("document.getElementById('tips-h').getBoundingClientRect().top>=document.querySelector('.tipfilter').getBoundingClientRect().bottom-1"))
-    ok("Conseils : « Conseil de l’Académie » n'est plus répété", "Conseil de l’Académie" not in await T(".tips-list"))
-    await go("leo"); await go("conseils"); ok("Conseils : « Du jour » à chaque ouverture", await pg.get_attribute("[data-tipf=jour]", "aria-pressed") == "true")
+    await go("conseils"); ok("Conseils : un conseil du jour et cinq lignes", await pg.locator(".tip-day").count() == 1 and await pg.locator(".tips-th button").count() == 5)
+    ok("Conseils : « Conseil de l’Académie » n'est plus répété", "Conseil de l’Académie" not in await T(".conseils"))
     # ---- Paramètres
     await go("parametres"); t = await T(".settings")
     ok("Paramètres : tient sur un écran, état sous chaque titre", await pg.evaluate(HAUT) <= 844 and all(x in t for x in ["Non activé", "Lagon, Sakura, Améthyste, Graphite", "Zone C · 1 activité continue", "Non réglée", "Dernière : aucune"]), t)
