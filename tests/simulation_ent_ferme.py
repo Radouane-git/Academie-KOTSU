@@ -49,6 +49,9 @@ class FakeDB:
     def insert(self, table, row):
         self.t[table].append(copy.deepcopy(row))
 
+    def vider(self, table):
+        self.t[table] = []
+
     def kv(self, key):
         for r in self.t["private_kv"]:
             if r["key"] == key:

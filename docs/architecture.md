@@ -129,7 +129,7 @@ auth.users 1 ── 1 family_members * ── 1 families 1 ──< * toutes les 
 | `tips` | conseils de la famille (titre, texte, source, matière, moments, enfant) | site |
 | `teacher_notes` | retours des professeurs : original privé, version pour l'enfant, objectif, partage | site |
 | `sync_log` | résultat de chaque synchro (état, message court, détails techniques sans donnée personnelle) | synchro |
-| `mfa_answers` | réponses déjà données aux questions de sécurité de l'ENT | synchro |
+| `mfa_answers` | réponse à la question de sécurité de l'ENT, le temps que l'appareil soit reconnu ; aucun accès depuis le site (0.41.1) | synchro |
 | `private_kv` | clés techniques privées (appareil reconnu par l'ENT) | synchro |
 
 Identifiants de tâches (stables d'une synchro à l'autre, servent de clé aux coches) :

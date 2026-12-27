@@ -1,6 +1,6 @@
 """0.37.0 : deux familles dans la même base. Vrai PostgreSQL, vraies règles d'accès, vrai site, vraie synchro ; données fictives.
 
-Il faut une base d'essai qui contient déjà la famille de démo (famille-un@famille.com) et le bloc v0.37.0.
+Il faut une base d'essai toute neuve : python3 tests/base_essai.py essai
 Usage : python3 tests/recette_familles.py <base d'essai> [dossier du site]     (PGHOST, PGPORT, PGUSER comme pour psql)
 """
 import asyncio
@@ -53,7 +53,7 @@ async def site():
         b = await p.chromium.launch(executable_path=CHROME)
         ctx = await b.new_context(viewport={"width": 390, "height": 844}, service_workers="block")
         await ctx.add_init_script(mini_base.FAUX_CLIENT.replace("__URL__", f"http://127.0.0.1:{P_BASE}") + "const g=Storage.prototype.getItem;Storage.prototype.getItem=function(k){return String(k).indexOf('kotsu-tour-')===0?'1':g.call(this,k);};")
-        await ctx.route("**/*", lambda r: r.continue_() if "127.0.0.1" in r.request.url else r.abort())
+        await ctx.route("**/*", lambda r: r.continue_() if "127.0.0.1" in r.request.url and "/lib/supabase" not in r.request.url else r.abort())   # la vraie bibliothèque remplacerait la fausse
         await ctx.clock.install(time="2026-12-23T18:00:00")
         pg = await ctx.new_page()
         pg.set_default_timeout(6000)

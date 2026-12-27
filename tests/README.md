@@ -22,9 +22,11 @@ python3 tests/recette_reperes.py             # 0.40 : mission du moment, retour 
 python3 tests/recette_carnet.py              # fiche du carnet de lecture : ordre des chapitres et des pages, impression sans boutons, fichier Word (téléphone et ordinateur)
 ```
 
-Plusieurs familles (0.37), sur un PostgreSQL local, jamais sur la vraie base : `psql -v ON_ERROR_STOP=1 <base> -f tests/cloison_familles.sql`
+Question de sécurité EcoleDirecte : `python3 tests/simulation_question.py` (sans réseau).
+
+Plusieurs familles (0.37), sur un PostgreSQL local, jamais sur la vraie base. Avant chacun des deux tests : `python3 tests/base_essai.py essai`. Puis `psql -v ON_ERROR_STOP=1 <base> -f tests/cloison_familles.sql`
 (une famille essaie de lire, modifier, effacer chez l'autre) et `python3 tests/recette_familles.py <base>` (site et synchro avec trois
-familles, grâce à `tests/mini_base.py` qui imite Supabase). La base d'essai doit d'abord contenir la famille de démo et le
+familles, grâce à `tests/mini_base.py` qui imite Supabase). `base_essai.py` crée la famille de démo et le
 schéma, **sans droits donnés d'office** (pas de « alter default privileges »), comme un vrai projet Supabase (leçon de la 0.37.1).
 
 Préversion : donner son adresse en argument, ex. `python3 tests/recette_parcours.py "http://localhost:8765/preview/?demo"`

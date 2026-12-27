@@ -5,7 +5,7 @@ Variables d'environnement (secrets GitHub) :
   SUPABASE_URL                    https://xxxx.supabase.co
   SUPABASE_SERVICE_KEY            clé service_role (secrète, jamais dans le site)
 Optionnel :
-  ED_MFA_ANSWERS                  JSON {"question": "réponse"} (sinon : saisie dans la page)
+  ED_MFA_ANSWERS                  JSON {"question": "réponse"} (sinon : posée dans la fenêtre de la synchro)
   PLAN_TODAY                      date forcée (tests), format AAAA-MM-JJ
 
 Le dépôt et les journaux GitHub Actions sont publics : ce script n'affiche
@@ -66,6 +66,12 @@ class Supa:
         r = requests.post(f"{self.base}/{table}", headers=h, data=json.dumps(self._a_elle(row), ensure_ascii=False).encode(), timeout=30)
         r.raise_for_status()
 
+    def vider(self, table: str):
+        """Efface toutes les lignes de cette famille dans une table (jamais celles d'une autre)."""
+        q = "created_at=gte.2000-01-01" + (f"&family_id=eq.{self.famille}" if self.famille else "")
+        r = requests.delete(f"{self.base}/{table}?{q}", headers=dict(self.h, Prefer="return=minimal"), timeout=30)
+        r.raise_for_status()
+
     def kv(self, key: str):
         rows = self.get("private_kv", f"select=value&key=eq.{key}")
         return rows[0]["value"] if rows else None
@@ -73,6 +79,9 @@ class Supa:
     def set_kv(self, key: str, value):
         if value is not None:
             self.upsert("private_kv", [{"key": key, "value": value}])
+
+
+QUESTION = "EcoleDirecte pose une question de sécurité : sur le PC, double-cliquez sur « Synchro planning » et répondez dans la fenêtre."
 
 
 def _formes(v: str) -> set[str]:
@@ -372,6 +381,7 @@ def synchro_famille(db: Supa, acces_ent: bool = True, demo: bool = False) -> int
     start, end = weeks[0], weeks[-1] + timedelta(days=9)
 
     answers = {r["question"]: r["answer"] for r in db.get("mfa_answers", "select=question,answer")}
+    gardees = bool(answers)
     if os.environ.get("ED_MFA_ANSWERS"):
         try:
             answers.update(json.loads(os.environ["ED_MFA_ANSWERS"]))
@@ -398,7 +408,7 @@ def synchro_famille(db: Supa, acces_ent: bool = True, demo: bool = False) -> int
     # on essaie à chaque synchro (0.35.1). Fermé, ce n'est pas une panne : on garde les devoirs déjà récupérés
     # et on planifie les missions ajoutées à la main.
     vacances, ed_ferme = off.get(today.isoformat(), {}).get("k") == "vac", False
-    res, ed_source, ed_question, ed_erreur, ed_lu_le = None, "", None, "", None
+    res, ed_source, ed_question, ed_erreur, ed_lu_le = None, "", False, "", None
     extras = db.get("extras", f"select=*&due=gte.{start.isoformat()}")
     annul_ko = False
     try:
@@ -428,12 +438,11 @@ def synchro_famille(db: Supa, acces_ent: bool = True, demo: bool = False) -> int
                 if not vacances:
                     raise
                 ed_ferme = True   # fermé pendant les vacances : ce n'est pas une panne, on garde la copie
-                ed_question = e if isinstance(e, ed_fetch.NeedMFA) else None
+                ed_question = isinstance(e, ed_fetch.NeedMFA)
                 ed_erreur = f"{type(e).__name__} : {_sans_secret(e)}"
                 print(f"Vacances scolaires : EcoleDirecte ne répond pas ({type(e).__name__}).")
-        except ed_fetch.NeedMFA as e:
-            log(db, "mfa", "EcoleDirecte pose une question de sécurité : sur le PC, double-cliquez sur « Synchro planning » et répondez dans la fenêtre.",
-                {"question": e.question, "choices": e.choices})
+        except ed_fetch.NeedMFA:
+            log(db, "mfa", QUESTION)   # ni la question ni les réponses : la famille lit ce journal (0.41.1)
             if interactive:
                 pause_console("La question n'a pas pu être validée. Relancez « Synchro planning ».")
             return 2
@@ -465,6 +474,12 @@ def synchro_famille(db: Supa, acces_ent: bool = True, demo: bool = False) -> int
         if res.get("answered"):
             q, a = res["answered"]
             db.upsert("mfa_answers", [{"question": q, "answer": a}])
+        elif gardees and res.get("question_posee") is False:
+            # 0.41.1 : le PC a été reconnu sans question, son jeton suffit : la réponse en clair ne sert plus
+            try:
+                db.vider("mfa_answers")
+            except Exception as e:  # noqa: BLE001 : on réessaiera à la prochaine synchro
+                print(f"Réponse de sécurité pas encore effacée ({type(e).__name__}).")
         _update_windows_runner()
         db.set_kv("ed_qcm", res.get("qcm_state"))
 
@@ -557,8 +572,7 @@ def synchro_famille(db: Supa, acces_ent: bool = True, demo: bool = False) -> int
             pause_console("Le planning est à jour avec vos missions ajoutées. Aucun enfant n'utilise EcoleDirecte.")
         return 0
     if ed_question:   # EcoleDirecte est ouvert mais attend une réponse : le planning est à jour, la question reste signalée
-        log(db, "mfa", "EcoleDirecte pose une question de sécurité : sur le PC, double-cliquez sur « Synchro planning » et répondez dans la fenêtre.",
-            {"question": ed_question.question, "choices": ed_question.choices})
+        log(db, "mfa", QUESTION)
         if interactive:
             pause_console("La question n'a pas pu être validée. Relancez « Synchro planning ».")
         return 2

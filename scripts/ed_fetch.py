@@ -305,7 +305,8 @@ class EDClient:
     def login(self, user: str, pwd: str, known_answers: dict[str, str], device: dict | None, ask=None):
         cn, cv = (device or {}).get("cn", ""), (device or {}).get("cv", "")
         js = self._login_once(user, pwd, cn, cv)
-        if js.get("code") == 250:
+        self.question_posee = js.get("code") == 250
+        if self.question_posee:
             q = self._post(f"{API}/connexion/doubleauth.awp", {}, {"verbe": "get"})
             if q.get("code") != 200:
                 raise EDError(f"question de sécurité indisponible ({q.get('code')} {q.get('message', '')})")
@@ -362,7 +363,8 @@ def students_of(data: dict) -> list[dict]:
 
 async def fetch(username: str, password: str, start: str, end: str,
                 known_answers: dict[str, str], device_state: dict | None, qcm_state: dict | None, ask=None, ignorer=None) -> dict:
-    """Retourne {students:[{name,id,homework,schedule}], device_state, qcm_state, shapes, answered}.
+    """Retourne {students:[{name,id,homework,schedule}], device_state, qcm_state, shapes, answered, question_posee}.
+    question_posee : faux quand l'appareil a été reconnu sans question (son jeton suffit donc).
     ignorer(nom) : vrai pour un élève à ne pas lire (archivé, ou sans EcoleDirecte dans l'Académie) ; un ancien compte
     en erreur ne peut donc pas bloquer les autres (0.35)."""
     cli = EDClient()
@@ -383,4 +385,4 @@ async def fetch(username: str, password: str, start: str, end: str,
     if not result:
         shapes["accounts"] = shape_of(data)
     return {"students": result, "device_state": getattr(cli, "device", None), "qcm_state": None, "shapes": shapes,
-            "answered": getattr(cli, "answered", None)}
+            "answered": getattr(cli, "answered", None), "question_posee": getattr(cli, "question_posee", None)}

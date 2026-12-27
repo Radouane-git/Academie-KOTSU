@@ -5,6 +5,16 @@ Numérotation : `MAJEUR.MINEUR.CORRECTIF` (ex. 0.2.1).
 - **mineur** (0.**2**.0) : une nouveauté (un réglage, un écran, une règle de planning) ;
 - **majeur** (**1**.0.0) : la version jugée stable après plusieurs semaines d'usage réel.
 
+## [0.41.1] – à publier
+
+**La question de sécurité EcoleDirecte n'est plus lisible depuis l'appli.** Un bloc SQL à lancer : « v0.41.1 », en fin de `supabase/schema.sql`.
+- La question et sa réponse étaient gardées en clair, et tout appareil connecté de la famille pouvait les lire. Seule la synchro y a accès maintenant.
+- La réponse est **effacée dès que le PC est reconnu** sans question. Si EcoleDirecte oublie un jour le PC, la question revient dans la fenêtre « Synchro planning ».
+- Le journal de la synchro dit seulement qu'une question attend, sans la recopier ; le bloc SQL l'efface aussi des anciennes lignes.
+- Rien ne change à l'écran. Un ancien formulaire, jamais affiché, est retiré.
+- Tests : `tests/simulation_question.py` (nouveau), `tests/base_essai.py` (nouveau : fabrique la base d'essai) ; `tests/recette_familles.py` réparé (il ne
+  tournait plus depuis la 0.41.0).
+
 ## [0.41.0] – 2026-12-27
 
 **Mieux protéger les données de la famille.** Aucun bloc SQL.

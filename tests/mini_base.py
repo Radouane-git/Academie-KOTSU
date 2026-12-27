@@ -79,7 +79,7 @@ def servir(base, port, comptes=None):
             b = json.dumps(d, ensure_ascii=False).encode()
             self.send_response(code)
             for k, v in (("Content-Type", "application/json"), ("Content-Length", str(len(b))), ("Access-Control-Allow-Origin", "*"),
-                         ("Access-Control-Allow-Headers", "*"), ("Access-Control-Allow-Methods", "*")):
+                         ("Access-Control-Allow-Headers", "authorization, apikey, content-type, prefer, x-client-info"), ("Access-Control-Allow-Methods", "GET, POST, PATCH, DELETE")):
                 self.send_header(k, v)
             self.end_headers()
             self.wfile.write(b)

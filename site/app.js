@@ -46,7 +46,7 @@ var TIP_SRC=[["prof","Conseil d’un professeur"],["livre","D’après un livre"
 /* ------------------------------------------------------------ état */
 /* 0.40.0 : numéro de version affiché en bas de page. Une seule source : le « ?v= » de app.js dans index.html. */
 var VERSION=(function(){var s=document.currentScript,m=/[?&]v=(\d+\.\d+\.\d+)/.exec(s&&s.src||"");return m?m[1]:"";})();
-var S = {fam:null, plans:[], done:{}, extras:[], ideas:[], ideasMissing:false, stamps:[], sensei:[], stampsMissing:false, books:[], booksMissing:false, cancels:[], cancelsMissing:false, edtOpen:false, focus:null, ideaOpen:false, ideasPropMissing:false, installEvt:null, standalone:false, diff:{}, rate:null, diffMissing:false, meth:{}, methOpen:null, methMissing:false, notes:[], notesMissing:false, editNote:null, editStamp:null, editSensei:null, tips:[], tipsMissing:false, editTip:null, tipFilter:"jour",lastBk:null,imp:null,sst:null,sUndo:null,gSel:null, bookOpen:false, sync:null, mfa:null, view:null, day:null, msg:{}, bulk:{text:"",items:null}};
+var S = {fam:null, plans:[], done:{}, extras:[], ideas:[], ideasMissing:false, stamps:[], sensei:[], stampsMissing:false, books:[], booksMissing:false, cancels:[], cancelsMissing:false, edtOpen:false, focus:null, ideaOpen:false, ideasPropMissing:false, installEvt:null, standalone:false, diff:{}, rate:null, diffMissing:false, meth:{}, methOpen:null, methMissing:false, notes:[], notesMissing:false, editNote:null, editStamp:null, editSensei:null, tips:[], tipsMissing:false, editTip:null, tipFilter:"jour",lastBk:null,imp:null,sst:null,sUndo:null,gSel:null, bookOpen:false, sync:null, view:null, day:null, msg:{}, bulk:{text:"",items:null}};
 /* Renommage (0.39) : ce que l'appareil gardait sous « kizuna-… » passe sous « kotsu-… » (copie hors ligne, coches en attente,
    brouillons, visites déjà vues, code parent). On écrit la nouvelle clé, on la relit, puis seulement on efface l'ancienne.
    Coches en attente : les deux listes sont réunies, la plus récente (l'ancienne appli) l'emporte. En préversion : simple copie, sans
@@ -1640,7 +1640,7 @@ function renderParents(noFam){
   var tot={n:0,t:0};children().forEach(function(c){var w=weekProg(c.id,plan);tot.n+=w.n;tot.t+=w.t;});
   var evc=0;children().forEach(function(c){evc+=evalsFor(c.id).filter(function(e){return e[0]>=TODAY&&dDiff(e[0],TODAY)<=7;}).length;});
   h+=renderSyncAlert();
-  if(S.sync&&S.sync.status==="mfa"&&S.sync.details)h+='<div class="card warn"><h2>Question de sécurité EcoleDirecte</h2><p>Double-cliquez sur « Synchro planning » sur le PC : la question s’affiche dans la fenêtre, tapez le numéro de la bonne réponse.</p></div>';
+  if(S.sync&&S.sync.status==="mfa")h+='<div class="card warn"><h2>Question de sécurité EcoleDirecte</h2><p>Double-cliquez sur « Synchro planning » sur le PC : la question s’affiche dans la fenêtre, tapez le numéro de la bonne réponse.</p></div>';
   else if(S.sync&&S.sync.status==="error")h+='<div class="card warn"><h2>La dernière synchronisation a échoué</h2><p>'+esc(S.sync.message||"")+'</p><p>Regardez les devoirs directement dans l’appli EcoleDirecte, puis relancez « Synchro planning ».</p></div>';
   h+=weekBar(plan,tp,pct(tot)+' % fait · '+evc+' épreuve'+(evc>1?"s":"")+' à 7 jours');
   h+=renderAlerts();
@@ -2313,11 +2313,6 @@ function bindForms(){
   var fini=function(x){brDel("addhw");S.extras.push(x);S.lastAdd={"x-child":x.child,"x-due":dd,"x-kind":x.kind,sem:sem};okBar(ok,[["Ajouter une autre",'data-okagain="addhw"']].concat(seeDay(x.child,xDoDay(x))));render();};
   if(DEMO){row.id="demo-"+Date.now();fini(row);return;}
   sb.from("extras").insert(row).select().then(function(r){if(r.error)flash("addhw","Erreur : "+r.error.message,true);else fini(r.data[0]);});
- });
- if((f=document.getElementById("mfa")))f.addEventListener("submit",function(e){
-  e.preventDefault();
-  var chosen=val("mfa-a");
-  sb.from("mfa_answers").upsert({question:S.sync.details.question,answer:chosen}).then(function(r){flash("mfa",r.error?"Erreur : "+r.error.message:"Réponse enregistrée : « "+chosen+" ».",!!r.error);});
  });
  if((f=document.getElementById("settings")))f.addEventListener("submit",function(e){
   e.preventDefault();var v;

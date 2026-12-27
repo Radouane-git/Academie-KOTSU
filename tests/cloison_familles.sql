@@ -35,6 +35,12 @@ do $$ declare t text; n bigint; begin
  end loop;
  if (select count(*) from families)<>1 then raise exception 'FUITE : families'; end if;
 end $$;
+-- 1 bis. Question de sécurité EcoleDirecte (0.41.1) : le site ne peut ni la lire, ni l'écrire, même pour sa propre famille
+do $$ declare s text; ok boolean; begin
+ foreach s in array array['select * from mfa_answers','insert into mfa_answers(question,answer) values(''q'',''r'')','update mfa_answers set answer=''x''','delete from mfa_answers'] loop
+  begin execute s; ok:=true; exception when insufficient_privilege then ok:=false; end;
+  if ok then raise exception 'NON BLOQUÉ : %', s; end if;
+ end loop; end $$;
 -- 2. Mêmes identifiants que la famille 1 : chacun garde les siens (écriture comme le fait l'appli, sans family_id)
 insert into settings(key,value) values('famille','{"children":[]}') on conflict (family_id,key) do update set value=excluded.value;
 insert into checks(id) select 'leo|2026-12-2|dev|1' on conflict (family_id,id) do update set done=true;

@@ -440,3 +440,18 @@ delete from public.extras x using public.families f where f.id = x.family_id and
   and not exists (select 1 from public.settings s where s.family_id = f.id and s.key = 'famille');
 delete from public.ideas x using public.families f where f.id = x.family_id and f.demo
   and not exists (select 1 from public.settings s where s.family_id = f.id and s.key = 'famille');
+
+
+-- ============================================================ v0.41.1 : la question de sécurité EcoleDirecte, réservée à la synchro
+-- Avant : la question et la réponse (en clair) pouvaient être lues par tout appareil connecté de la famille. Le site n'en a pas besoin :
+-- on répond dans la fenêtre « Synchro planning » du PC. Ce bloc peut être relancé sans risque ; il ne touche à aucun devoir ni planning.
+begin;
+-- 1. Le site ne peut plus ni lire ni écrire les réponses (la synchro passe par sa clé secrète, rien ne change pour elle)
+drop policy if exists "famille mfa" on public.mfa_answers;
+revoke all on public.mfa_answers from anon, authenticated;
+-- 2. L'ancien journal, lui, reste lisible par la famille : on y efface la question et les réponses proposées (et rien d'autre)
+update public.sync_log set details = details - 'question' - 'choices'
+  where jsonb_typeof(details) = 'object' and details ?| array['question', 'choices'];
+notify pgrst, 'reload schema';
+commit;
+-- Les réponses déjà gardées sont effacées par la synchro elle-même, dès que le PC est reconnu sans question (0.41.1).

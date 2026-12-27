@@ -89,5 +89,5 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File $runner
 Write-Host ""
 Get-Content (Join-Path $Dir "synchro.log") | Select-String -Pattern "^\[(ok|mfa|error)\]|ERREUR" | ForEach-Object { Write-Host $_.Line }
 Write-Host ""
-Write-Host "Termine. Si une question de securite EcoleDirecte est demandee, repondez-y sur le site" -ForegroundColor Cyan
-Write-Host "(onglet Vue parents), puis double-cliquez sur 'Synchro planning' sur le bureau." -ForegroundColor Cyan
+Write-Host "Termine. Si une question de securite EcoleDirecte est demandee, double-cliquez sur" -ForegroundColor Cyan
+Write-Host "'Synchro planning' sur le bureau : la question s'affiche dans la fenetre, tapez le numero de la reponse." -ForegroundColor Cyan
