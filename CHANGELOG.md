@@ -5,6 +5,20 @@ Numérotation : `MAJEUR.MINEUR.CORRECTIF` (ex. 0.2.1).
 - **mineur** (0.**2**.0) : une nouveauté (un réglage, un écran, une règle de planning) ;
 - **majeur** (**1**.0.0) : la version jugée stable après plusieurs semaines d'usage réel.
 
+## [0.43.0] – à publier
+
+**Les retours privés des professeurs ne quittent plus la base sans le code parent.** Un bloc SQL à lancer : « v0.43.0 », en fin de `supabase/schema.sql`,
+**après** avoir rouvert l'appli sur chaque appareil.
+- Avant, ces textes étaient envoyés à tous les appareils, puis cachés à l'écran. Maintenant, un appareil où le code n'a pas été tapé reçoit seulement
+  les retours montrés à l'enfant, sans le message d'origine du professeur.
+- **C'est la base qui vérifie le code**, et qui compte les essais : 30 secondes d'attente après cinq erreurs, 5 minutes après dix, puis une heure.
+  Recharger la page n'y change rien. Il faut internet pour taper le code.
+- Le code ne change pas ; il est à retaper une fois par appareil. Changer le code ferme les autres appareils ; le texte en cours y reste en brouillon.
+- Plus rien de privé n'est gardé sur un appareil, même celui d'un parent : hors ligne, seuls les retours montrés s'affichent.
+- Sans code parent, rien ne change : l'espace Parents est ouvert à tous, et l'appli propose d'en créer un.
+- Code oublié : `select public.code_oublie('Famille 1');` dans le SQL Editor.
+- Tests : `tests/code_parent.sql` et `tests/recette_code_parent.py` (nouveaux).
+
 ## [0.42.0] – 2026-12-27
 
 **Vos données : combien de temps elles sont gardées, les télécharger, tout effacer.** Un bloc SQL à lancer : « v0.42.0 », en fin de `supabase/schema.sql`

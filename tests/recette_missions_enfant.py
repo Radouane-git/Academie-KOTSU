@@ -20,7 +20,7 @@ window.__ko=null;let v=0;function q(t){let op='sel',arg=null,fs=[];const b={sele
 insert(r){op='ins';arg=[].concat(r);return b},upsert(r){op='ins';arg=[].concat(r);return b},update(r){op='upd';arg=r;return b},delete(){op='del';return b},
 then(a,z){return new Promise(res=>setTimeout(()=>{DB[t]=DB[t]||[];if(window.__ko===t+op)return res({data:null,error:{message:'refus'}});const m=r=>fs.every(f=>f(r));let o;
 if(op==='ins')o=arg.map(r=>{const n=Object.assign({id:'n'+(++v)},j(r));DB[t].push(n);return j(n)});else if(op==='upd')o=DB[t].filter(m).map(r=>{Object.assign(r,j(arg));return j(r)});else if(op==='del'){o=[];DB[t]=DB[t].filter(r=>!m(r));}else o=DB[t].filter(m).map(j);res({data:o,error:null})},40)).then(a,z)}};return b}
-window.supabase={createClient:()=>({from:q,rpc:()=>Promise.resolve({data:null,error:null}),channel:()=>({on(){return this},subscribe(){return this}}),auth:{getSession:()=>Promise.resolve({data:{session:{user:{}}}}),onAuthStateChange(){},mfa:{}}})};})();"""
+window.supabase={createClient:()=>({from:q,rpc:()=>Promise.resolve({data:null,error:{message:"absent",code:"PGRST202"}}),channel:()=>({on(){return this},subscribe(){return this}}),auth:{getSession:()=>Promise.resolve({data:{session:{user:{}}}}),onAuthStateChange(){},mfa:{}}})};})();"""
 
 async def page(b, w, h, fake=None):
     ctx = await b.new_context(viewport={"width": w, "height": h}); await ctx.add_init_script(INIT)

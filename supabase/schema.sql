@@ -571,3 +571,180 @@ grant execute on function public.menage(date) to service_role;
 
 notify pgrst, 'reload schema';
 commit;
+
+
+-- ============================================================ v0.43.0 : le code parent vérifié par la base, les retours privés gardés par elle
+-- Avant : les retours « privés » et les messages d'origine des professeurs étaient envoyés à tous les appareils, puis cachés à l'écran ; et l'empreinte
+-- du code parent était lisible par tous. Maintenant, la base compte les essais, et ne donne ces textes qu'à un appareil où le code a été tapé.
+-- À lancer APRÈS avoir rouvert l'appli (0.43.0) partout. Aucun retour n'est modifié ; le code parent reste le même ; il est à retaper une fois par appareil.
+begin;
+
+-- L'empreinte du code (h = sha256 de « s:code », comme avant), le nombre d'essais ratés, et l'attente imposée
+create table if not exists public.parent_codes (
+  family_id uuid primary key default public.current_family() references public.families (id) on delete cascade,
+  h text not null,
+  s text not null,
+  essais int not null default 0,
+  attendre timestamptz,
+  created_at timestamptz not null default now()
+);
+-- Une clé par appareil déverrouillé ; la base n'en garde que l'empreinte
+create table if not exists public.parent_cles (
+  cle_h text primary key,
+  family_id uuid not null default public.current_family() references public.families (id) on delete cascade,
+  expire timestamptz not null,
+  created_at timestamptz not null default now()
+);
+create index if not exists parent_cles_family_idx on public.parent_cles (family_id);
+do $$ declare t text; begin
+  foreach t in array array['parent_codes', 'parent_cles'] loop
+    execute format('alter table public.%I enable row level security', t);
+    execute format('drop policy if exists "cloison famille" on public.%I', t);
+    execute format('create policy "cloison famille" on public.%I as restrictive for all to authenticated
+                    using (family_id = (select public.current_family())) with check (family_id = (select public.current_family()))', t);
+  end loop;
+end $$;
+revoke all on public.parent_codes, public.parent_cles from anon, authenticated;
+
+-- Le code actuel passe à l'abri. Dans les réglages, il ne reste qu'un repère : un appareil pas encore à jour garde l'espace Parents fermé.
+insert into public.parent_codes (family_id, h, s)
+  select family_id, value ->> 'h', value ->> 's' from public.settings
+  where key = 'parent_lock' and length(value ->> 'h') = 64 and value ->> 's' is not null
+  on conflict (family_id) do nothing;
+update public.settings set value = '{"h": "dans la base", "s": "-"}' where key = 'parent_lock' and length(value ->> 'h') = 64;
+
+create or replace function public.empreinte(t text) returns text
+language sql immutable set search_path = '' as $$ select encode(sha256(convert_to(t, 'UTF8')), 'hex') $$;
+
+-- Cet appareil a-t-il le droit de voir ce qui est privé ? Oui sans code parent, ou avec une clé valable de cette famille.
+create or replace function public.parents_ouvert(p_cle text) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select public.current_family() is not null and (
+    not exists (select 1 from public.parent_codes where family_id = public.current_family())
+    or exists (select 1 from public.parent_cles where family_id = public.current_family() and cle_h = public.empreinte(p_cle) and expire > now()))
+$$;
+create or replace function public.exige_parents(p_cle text) returns uuid
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  if not coalesce(public.parents_ouvert(p_cle), false) then raise exception 'Code parent à retaper.'; end if;
+  return public.current_family();
+end $$;
+create or replace function public.nouvelle_cle(f uuid, p_garder boolean) returns text
+language plpgsql security definer set search_path = '' as $$
+declare c text := replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', '');
+begin
+  delete from public.parent_cles where family_id = f and expire <= now();
+  insert into public.parent_cles (cle_h, family_id, expire)
+    values (public.empreinte(c), f, now() + case when p_garder then interval '1 year' else interval '1 day' end);
+  return c;
+end $$;
+
+-- Taper le code. Cinq essais ratés : 30 secondes d'attente ; dix : 5 minutes ; ensuite une heure tous les cinq essais. Compté ici, pour toute la famille.
+create or replace function public.code_ouvrir(p_code text, p_garder boolean default false) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare f uuid := public.current_family(); c public.parent_codes; n int; a timestamptz;
+begin
+  if f is null then raise exception 'Ce compte n''a pas de famille.'; end if;
+  select * into c from public.parent_codes where family_id = f for update;
+  if not found then return jsonb_build_object('ok', true, 'code', false); end if;
+  if c.attendre > now() then return jsonb_build_object('ok', false, 'attendre', ceil(extract(epoch from c.attendre - now()))); end if;
+  if public.empreinte(c.s || ':' || coalesce(p_code, '')) = c.h then
+    update public.parent_codes set essais = 0, attendre = null where family_id = f;
+    return jsonb_build_object('ok', true, 'code', true, 'cle', public.nouvelle_cle(f, coalesce(p_garder, false)));
+  end if;
+  n := c.essais + 1;
+  a := case when n % 5 <> 0 then null when n >= 15 then now() + interval '1 hour' when n >= 10 then now() + interval '5 minutes' else now() + interval '30 seconds' end;
+  update public.parent_codes set essais = n, attendre = a where family_id = f;
+  return jsonb_build_object('ok', false, 'attendre', coalesce(ceil(extract(epoch from a - now())), 0));
+end $$;
+
+-- Créer ou changer le code : les autres appareils devront taper le nouveau
+create or replace function public.code_changer(p_cle text, p_code text, p_garder boolean default false) returns text
+language plpgsql security definer set search_path = '' as $$
+declare f uuid := public.exige_parents(p_cle); sel text := replace(gen_random_uuid()::text, '-', '');
+begin
+  if coalesce(p_code, '') !~ '^[0-9]{4,8}$' then raise exception 'Le code doit faire 4 à 8 chiffres.'; end if;
+  insert into public.parent_codes (family_id, h, s) values (f, public.empreinte(sel || ':' || p_code), sel)
+    on conflict (family_id) do update set h = excluded.h, s = excluded.s, essais = 0, attendre = null, created_at = now();
+  delete from public.parent_cles where family_id = f;
+  return public.nouvelle_cle(f, coalesce(p_garder, false));
+end $$;
+create or replace function public.code_retirer(p_cle text) returns boolean
+language plpgsql security definer set search_path = '' as $$
+declare f uuid := public.exige_parents(p_cle);
+begin
+  delete from public.parent_codes where family_id = f;
+  delete from public.parent_cles where family_id = f;
+  delete from public.settings where family_id = f and key = 'parent_lock';
+  return true;
+end $$;
+create or replace function public.code_fermer(p_cle text) returns boolean
+language plpgsql security definer set search_path = '' as $$
+begin
+  delete from public.parent_cles where family_id = public.current_family() and cle_h = public.empreinte(p_cle);
+  return true;
+end $$;
+-- Code oublié, SQL Editor :  select public.code_oublie('Famille 1');     la famille en crée ensuite un nouveau dans Paramètres
+create or replace function public.code_oublie(p_name text) returns text
+language plpgsql security definer set search_path = '' as $$
+declare f uuid;
+begin
+  select id into f from public.families where lower(name) = lower(trim(p_name));
+  if f is null then raise exception 'Aucune famille ne s''appelle « % ».', p_name; end if;
+  delete from public.parent_codes where family_id = f;
+  delete from public.parent_cles where family_id = f;
+  delete from public.settings where family_id = f and key = 'parent_lock';
+  return 'Code retiré : ' || trim(p_name);
+end $$;
+
+-- Lire : tout si l'appareil est déverrouillé, sinon seulement ce qui est montré à l'enfant, sans le message d'origine
+create or replace function public.parents_lire(p_cle text default null) returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+declare f uuid := public.current_family(); o boolean := coalesce(public.parents_ouvert(p_cle), false);
+begin
+  return jsonb_build_object('code', exists (select 1 from public.parent_codes where family_id = f), 'ouvert', o,
+    'retours', coalesce((select jsonb_agg(case when o then to_jsonb(n) - 'family_id' else to_jsonb(n) - 'family_id' - 'original' end order by n.date desc, n.created_at desc)
+      from public.teacher_notes n where n.family_id = f and (o or n.shared)), '[]'));
+end $$;
+-- Écrire : un retour nouveau, modifié (seuls les champs envoyés changent), ou une sauvegarde remise
+create or replace function public.retours_ecrire(p_cle text, p_lignes jsonb) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare f uuid := public.exige_parents(p_cle); e jsonb; r public.teacher_notes; out jsonb := '[]';
+begin
+  for e in select x - 'family_id' from jsonb_array_elements(p_lignes) x loop
+    select * into r from public.teacher_notes where family_id = f and id = nullif(e ->> 'id', '')::uuid;
+    if found then
+      r := jsonb_populate_record(r, e);
+      update public.teacher_notes set child = r.child, date = r.date, source = r.source, subject = r.subject, teacher = r.teacher, tone = r.tone,
+        original = r.original, kid_strengths = r.kid_strengths, kid_expect = r.kid_expect, kid_next = r.kid_next, goal = r.goal,
+        goal_active = r.goal_active, shared = r.shared, created_at = r.created_at, updated_at = r.updated_at
+        where family_id = f and id = r.id;
+    else
+      r := jsonb_populate_record(null::public.teacher_notes, jsonb_build_object('id', gen_random_uuid(), 'date', current_date, 'goal_active', true,
+        'shared', false, 'created_at', now(), 'updated_at', now()) || jsonb_strip_nulls(e));
+      r.family_id := f;
+      insert into public.teacher_notes select r.*;
+    end if;
+    out := out || jsonb_build_array(to_jsonb(r) - 'family_id');
+  end loop;
+  return out;
+end $$;
+create or replace function public.retours_effacer(p_cle text, p_id uuid) returns boolean
+language plpgsql security definer set search_path = '' as $$
+declare f uuid := public.exige_parents(p_cle);
+begin
+  delete from public.teacher_notes where family_id = f and id = p_id;
+  return true;
+end $$;
+
+-- Plus aucun accès direct aux retours depuis le site ; la synchro n'est pas concernée
+drop policy if exists "famille teacher_notes" on public.teacher_notes;
+revoke all on public.teacher_notes from anon, authenticated;
+revoke all on function public.empreinte(text), public.parents_ouvert(text), public.exige_parents(text), public.nouvelle_cle(uuid, boolean), public.code_oublie(text),
+  public.code_ouvrir(text, boolean), public.code_changer(text, text, boolean), public.code_retirer(text), public.code_fermer(text), public.parents_lire(text),
+  public.retours_ecrire(text, jsonb), public.retours_effacer(text, uuid) from public, anon, authenticated, service_role;
+grant execute on function public.code_ouvrir(text, boolean), public.code_changer(text, text, boolean), public.code_retirer(text), public.code_fermer(text),
+  public.parents_lire(text), public.retours_ecrire(text, jsonb), public.retours_effacer(text, uuid) to authenticated;
+
+notify pgrst, 'reload schema';
+commit;

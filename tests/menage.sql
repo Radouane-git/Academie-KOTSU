@@ -30,6 +30,7 @@ do $$ declare f uuid; begin foreach f in array array[current_setting('t.f1'),cur
  insert into challenges(family_id,title,created_at) values(f,'x','2026-12-01'); insert into reading(family_id,child,title,created_at) values(f,'leo','x','2026-12-01');
  insert into tips(family_id,title,body,created_at) values(f,'x','x','2026-12-01'); insert into mfa_answers(family_id,question,answer) values(f,'q','r'); insert into private_kv(family_id,key,value) values(f,'k','1');
  insert into settings(family_id,key,value) values(f,'essai','1');
+ insert into parent_codes(family_id,h,s) values(f,'h','s'); insert into parent_cles(cle_h,family_id,expire) values(f::text,f,'2099-01-01');
 end loop; end $$;
 -- 1. Avant le 1er août 2029, rien des années 2027 et suivantes ne bouge ; aujourd'hui, il n'y a rien à effacer du tout
 do $$ declare r jsonb; begin

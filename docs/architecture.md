@@ -122,7 +122,7 @@ auth.users 1 ── 1 family_members * ── 1 families 1 ──< * toutes les 
 |---|---|---|
 | `reading` | livres en cours : carnet (`notes` jsonb : epoque, narrateur, persos, lieux, chapitres, passages), fiche (`sheet` jsonb), `status` en_cours / fini, `book_id` vers `books` | site (Bibliothèque) |
 | `challenges` | défis d'équipe (0.23) : `title`, `detail`, `due`, `reward`, `status`, `created_at` ; la part de chaque enfant est une ligne de `checks` (`chal|<id>|<enfant>`) | site (Parents → Actions) |
-| `settings` | clé `famille` : enfants, activités, coucher, corvées, couleurs, réglages ; clé `parent_lock` : empreinte du code parent (`{h, s, at}`) ; clé `derniere_sauvegarde` : date de la dernière sauvegarde téléchargée (`{at}`, 0.34) | site (Paramètres), import |
+| `settings` | clé `famille` : enfants, activités, coucher, corvées, couleurs, réglages ; clé `parent_lock` : empreinte du code parent avant la 0.43 (`{h, s, at}`), depuis un simple repère sans valeur ; clé `derniere_sauvegarde` : date de la dernière sauvegarde téléchargée (`{at}`, 0.34) | site (Paramètres), import |
 | `plans` | une ligne par semaine (`week_start`, `data` JSON, `source` : `auto` ou verrouillée) | synchro, import |
 | `checks` | une ligne par case cochée (`id` de la tâche, `difficulty` 1 à 5, `method` liste, `minutes` — facultatifs) | site |
 | `extras` | missions ajoutées à la main | site |
@@ -132,7 +132,9 @@ auth.users 1 ── 1 family_members * ── 1 families 1 ──< * toutes les 
 | `books` | livres lus | site |
 | `cancellations` | cours annulés depuis le site | site |
 | `tips` | conseils de la famille (titre, texte, source, matière, moments, enfant) | site |
-| `teacher_notes` | retours des professeurs : original privé, version pour l'enfant, objectif, partage | site |
+| `teacher_notes` | retours des professeurs : original privé, version pour l'enfant, objectif, partage | site, seulement par `parents_lire`, `retours_ecrire` et `retours_effacer` (0.43) |
+| `parent_codes` | code parent d'une famille : empreinte, essais ratés, attente (0.43) ; aucun accès depuis le site | `code_changer`, `code_ouvrir` |
+| `parent_cles` | empreinte de la clé de chaque appareil déverrouillé, valable un jour ou un an (0.43) ; aucun accès depuis le site | `code_ouvrir`, `code_changer` |
 | `sync_log` | résultat de chaque synchro (état, message court, détails techniques sans donnée personnelle) | synchro |
 | `mfa_answers` | réponse à la question de sécurité de l'ENT, le temps que l'appareil soit reconnu ; aucun accès depuis le site (0.41.1) | synchro |
 | `private_kv` | clés techniques privées (appareil reconnu par l'ENT) | synchro |
@@ -197,11 +199,12 @@ Primaire : `min` (durée en minutes) sur les missions. Marqueurs : `x` (mission 
 - La clé secrète ouvre toutes les familles : jamais sur le PC d'une autre famille.
 - La clé secrète contourne la RLS : elle ne sert qu'à la synchro.
 - Les journaux ne contiennent que des comptages et des messages courts ; les identifiants sont masqués dans les erreurs.
-- **Code parent** (0.14) : l’espace Parents et les Paramètres demandent un code. Seule une empreinte SHA-256
-  (code + sel aléatoire) est enregistrée dans `settings.parent_lock`. Le déverrouillage est gardé pour la session
-  (`sessionStorage`) ou, si on le demande, sur l'appareil (`localStorage`). C'est une protection d'usage contre
-  l'ouverture par erreur ou par curiosité, pas un contrôle d'accès : toutes les données restent lisibles par le
-  compte de la famille.
+- **Code parent** (0.14, vérifié par la base depuis la 0.43) : `code_ouvrir` compte les essais ratés de la famille et impose l'attente ; bon code, elle remet
+  à l'appareil une clé au hasard (`kotsu-cle` : session un jour, « Rester déverrouillé » un an), dont la base ne garde que l'empreinte. `parents_lire(clé)` rend les
+  retours de professeurs : tous si la clé est valable ou s'il n'y a pas de code, sinon les retours montrés, sans `original`. Le site n'a plus aucun accès
+  direct à `teacher_notes`, `parent_codes` ni `parent_cles` ; l'appareil ne garde jamais de texte privé (`pubNotes`).
+  Pour tout le reste (plannings, réglages, sceaux…), le code reste une protection d'usage : le compte de la famille peut le lire.
+- Tant que le bloc v0.43.0 n'est pas lancé (`S.srv` faux), l'appli marche comme avant. Base en panne : l'espace Parents reste fermé.
 - Dépôt public : pas de prénoms, horaires d'activités ou fichiers d'historique (l'historique s'importe depuis le site).
 
 ## 4. Limites connues

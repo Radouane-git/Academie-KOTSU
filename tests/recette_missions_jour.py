@@ -17,7 +17,7 @@ for w in range(2):
     m = L + timedelta(days=7 * w); PL.append({"week_start": m.isoformat(), "source": "auto", "data": planner.build_week(cfg, m, ENT, EX, today=T)})
 NEW = x("n", 1, "Sport", "Mission toute neuve")
 FAKE = """(()=>{const DB=%s;function q(t){const b={};for(const k of ['select','order','gte','gt','limit','eq','in','upsert','insert','update','delete'])b[k]=(...a)=>{if(k==='gt')b.g=1;return b};b.then=(a,z)=>Promise.resolve({data:b.g?[]:(DB[t]||[]),error:null}).then(a,z);return b}
-window.supabase={createClient:()=>({from:q,rpc:()=>Promise.resolve({data:null,error:null}),channel:()=>({on(){return this},subscribe(){return this}}),auth:{getSession:()=>Promise.resolve({data:{session:{user:{}}}}),onAuthStateChange(){},mfa:{}}})};})();""" % json.dumps({"plans": PL, "extras": EX + [NEW], "settings": [{"key": "famille", "value": cfg}]})
+window.supabase={createClient:()=>({from:q,rpc:()=>Promise.resolve({data:null,error:{message:"absent",code:"PGRST202"}}),channel:()=>({on(){return this},subscribe(){return this}}),auth:{getSession:()=>Promise.resolve({data:{session:{user:{}}}}),onAuthStateChange(){},mfa:{}}})};})();""" % json.dumps({"plans": PL, "extras": EX + [NEW], "settings": [{"key": "famille", "value": cfg}]})
 KEYS = ["accueil", "jour", "semaine"]
 async def main():
     async with async_playwright() as p:

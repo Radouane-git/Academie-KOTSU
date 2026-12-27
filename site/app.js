@@ -200,7 +200,7 @@ function loadAll(){
   sb.from("sensei_messages").select("*").order("created_at"),
   sb.from("books").select("*").order("finished",{ascending:false}),
   sb.from("cancellations").select("*").gte("date",addDays(TODAY,-14)),
-  sb.from("teacher_notes").select("*").order("date",{ascending:false}),
+  lireParents(),
   sb.from("tips").select("*").order("created_at",{ascending:false}),
   sb.from("reading").select("*").order("created_at",{ascending:false}),
   sb.from("challenges").select("*").order("created_at",{ascending:false}),
@@ -218,7 +218,7 @@ function loadAll(){
   var err=r.slice(0,5).filter(function(x){return x.error;})[0];
   if(err){if(netErr(err.error.message)&&goOffline())return;renderError("Lecture impossible : "+err.error.message);return;}
   var set={};r[0].data.forEach(function(x){set[x.key]=x.value;});
-  S.fam=set.famille||null;S.lock=set.parent_lock||null;S.lastBk=(set.derniere_sauvegarde&&set.derniere_sauvegarde.at)||null;S.plans=r[1].data||[];
+  S.fam=set.famille||null;S.lock="lock" in r[10]?r[10].lock:set.parent_lock||null;S.lastBk=(set.derniere_sauvegarde&&set.derniere_sauvegarde.at)||null;S.plans=r[1].data||[];
   readChecks(r[2].data);
   S.extras=r[3].data||[];S.sync=r[4].data[0]||null;
   S.offline=null;S.vide=false;
@@ -281,7 +281,8 @@ function sansFam(x){var o={};for(var k in x)if(k!=="family_id")o[k]=x[k];return 
 /* toutes les données de la famille, relues dans la base (démo et hors ligne : ce que l'appareil a) */
 function bkData(){
  if(DEMO||S.offline){var ck={};Object.keys(S.done).forEach(function(k){ck[k]=1;});return Promise.resolve({format:"kotsu-sauvegarde",version:1,at:new Date().toISOString(),settings:{famille:S.fam},plans:S.plans,checks:ck,tables:{extras:S.extras,ideas:S.ideas,stamps:S.stamps,books:S.books,teacher_notes:S.notes,tips:S.tips,reading:S.reading||[]}});}
- return Promise.all([sb.from("settings").select("*"),sb.from("plans").select("*")].concat(BK_TABLES.map(function(t){return selectAll(t);}))).then(function(r){
+ return Promise.all([sb.from("settings").select("*"),sb.from("plans").select("*")].concat(BK_TABLES.map(function(t){return t==="teacher_notes"&&S.srv?sb.rpc("parents_lire",{p_cle:cle()}).then(function(q){
+   if(q.error||!q.data.ouvert)throw new Error(q.error?q.error.message:"le code parent est à retaper (fermez puis rouvrez l’espace Parents)");return {data:q.data.retours,error:null};}):selectAll(t);}))).then(function(r){
   if(r[0].error||r[1].error)throw new Error((r[0].error||r[1].error).message);
   var set={};r[0].data.forEach(function(x){set[x.key]=x.value;});var tb={},ck={};
   BK_TABLES.forEach(function(t,i){var x=r[i+2];tb[t]=x.error?[]:(x.data||[]);});
@@ -306,9 +307,9 @@ function showLine(k){var d=[].filter.call(root.querySelectorAll("details[data-mo
 /* ------------------------------------------------------------ hors ligne (0.17) */
 var SNAP="kotsu-snap",QUEUE="kotsu-queue";
 function saveSnap(){if(DEMO||S.offline||S.gone)return;try{var ck=Object.keys(S.done).map(function(id){var r={id:id};if(S.diff[id])r.difficulty=S.diff[id];if(S.meth[id]){r.method=S.meth[id].m.join(",");r.minutes=S.meth[id].min;}return r;});
- localStorage.setItem(SNAP,JSON.stringify({at:new Date().toISOString(),fam:S.fam,lock:S.lock,lastBk:S.lastBk,plans:S.plans,checks:ck,extras:S.extras,sync:S.sync,syncOk:S.syncOk||null,ideas:S.ideas,stamps:S.stamps,sensei:S.sensei,books:S.books,cancels:S.cancels,notes:S.notes,tips:S.tips,reading:S.reading}));}catch(e){}}
+ localStorage.setItem(SNAP,JSON.stringify({at:new Date().toISOString(),fam:S.fam,lock:S.lock,lastBk:S.lastBk,plans:S.plans,checks:ck,extras:S.extras,sync:S.sync,syncOk:S.syncOk||null,ideas:S.ideas,stamps:S.stamps,sensei:S.sensei,books:S.books,cancels:S.cancels,notes:pubNotes(S.notes),tips:S.tips,reading:S.reading}));}catch(e){}}
 function loadSnap(){var d=null;try{d=JSON.parse(localStorage.getItem(SNAP)||"null");}catch(e){}if(!d||!d.plans)return false;
- S.fam=d.fam;S.lock=d.lock||null;S.lastBk=d.lastBk||null;S.plans=d.plans;readChecks(d.checks);S.extras=d.extras||[];S.sync=d.sync||null;S.syncOk=d.syncOk||null;S.ideas=d.ideas||[];S.stamps=d.stamps||[];S.sensei=d.sensei||[];S.books=d.books||[];S.cancels=d.cancels||[];S.notes=d.notes||[];S.tips=d.tips||[];S.reading=d.reading||[];
+ S.fam=d.fam;S.lock=d.lock||null;S.lastBk=d.lastBk||null;S.plans=d.plans;readChecks(d.checks);S.extras=d.extras||[];S.sync=d.sync||null;S.syncOk=d.syncOk||null;S.ideas=d.ideas||[];S.stamps=d.stamps||[];S.sensei=d.sensei||[];S.books=d.books||[];S.cancels=d.cancels||[];S.notes=pubNotes(d.notes||[]);S.tips=d.tips||[];S.reading=d.reading||[];
  queueGet().forEach(function(q){if(q.v)S.done[q.id]=1;else delete S.done[q.id];});
  S.offline=d.at;rLoad();return true;}
 function goOffline(){if(!loadSnap())return false;start();return true;}
@@ -629,14 +630,14 @@ function famTaken(d){var id=d.id,b=FALT.last===id?FALT.base:id,u=FALT.base===b?F
 function famIn(id){lsSet(FKEY,id);sb.rpc("current_family").then(function(q){if(!q.error&&q.data)famOwn(q.data);loadAll();});}
 /* Ce que l'appareil garde (copie hors ligne, coches en attente, brouillons, code parent) appartient à une famille.
    Quand une autre famille se connecte ici, on le met de côté à son nom, et on ressort ce qui était à elle. */
-var OWN="kotsu-chez",OWN_RE=/^kotsu-(snap$|queue$|unlock$|view$|brouillons$|meteo$|lecture-|msg-lu-|retours-lus-)/;
+var OWN="kotsu-chez",OWN_RE=/^kotsu-(snap$|queue$|unlock$|cle$|view$|brouillons$|meteo$|lecture-|msg-lu-|retours-lus-)/;
 function lsKeys(){var o=[];try{for(var i=0;i<localStorage.length;i++)o.push(localStorage.key(i));}catch(e){}return o;}
 function famMove(re,from,to){lsKeys().forEach(function(k){if(k.indexOf(from)!==0||!re.test(k.slice(from.length)))return;var v=lsGet(k),n=to+k.slice(from.length);lsSet(n,v);if(lsGet(n)===v)lsDel(k);});}
 function famOwn(uid){var o=lsGet(OWN);if(o===uid)return;
- if(o){famMove(OWN_RE,"","@"+o+"|");ssSet("kotsu-unlock",null);ssSet("planning-day",null);}
+ if(o){famMove(OWN_RE,"","@"+o+"|");ssSet("kotsu-unlock",null);ssSet(CLE,null);ssSet("planning-day",null);}
  famMove(OWN_RE,"@"+uid+"|","");lsSet(OWN,uid);}
 /* Se déconnecter : plus de planning lisible hors ligne ; les coches pas encore parties sont gardées pour le retour */
-function famOut(){lsDel(SNAP);lsDel(BRK);ssSet("kotsu-unlock",null);lsDel("kotsu-unlock");ssSet("planning-day",null);}
+function famOut(){lsDel(SNAP);lsDel(BRK);cleOut();ssSet("planning-day",null);}
 function noFamily(){root.innerHTML='<div class="login"><div class="card login-card"><h2>Ce compte n’a pas encore de famille</h2><p>La personne qui gère l’Académie doit terminer sa création.</p><button class="btn" type="button" data-act="logout">Se déconnecter</button></div></div>';}
 /* Famille qui vient d'arriver : aucun enfant, aucun réglage */
 function demoVide(){S.fam={children:[]};S.vide=true;S.plans=[];S.done={};S.sync=null;S.demoVide=true;start();}
@@ -662,13 +663,30 @@ function lsDel(k){try{localStorage.removeItem(k);}catch(e){}}
 function hex(b){return [].map.call(new Uint8Array(b),function(x){return ("0"+x.toString(16)).slice(-2);}).join("");}
 function sha(t){if(!(window.crypto&&crypto.subtle))return Promise.reject(new Error("Ce navigateur ne permet pas d’utiliser le code parent."));return crypto.subtle.digest("SHA-256",new TextEncoder().encode(t)).then(hex);}
 function newSalt(){var a=new Uint8Array(12);crypto.getRandomValues(a);return hex(a.buffer);}
-function lockOn(){return !!(S.lock&&S.lock.h);}
-function unlocked(){if(!lockOn())return true;return ssGet("kotsu-unlock")===S.lock.h||lsGet("kotsu-unlock")===S.lock.h;}
-function relock(){ssSet("kotsu-unlock",null);lsDel("kotsu-unlock");}
+function lockOn(){return !!(S.lock&&(S.lock.h||S.lock.srv));}
+function unlocked(){if(!lockOn())return true;if(S.lock.srv)return !!cle();return ssGet("kotsu-unlock")===S.lock.h||lsGet("kotsu-unlock")===S.lock.h;}
+/* 0.43.0 : le code parent est vérifié par la base (S.lock.srv). Elle remet une clé à l'appareil, et ne donne les retours privés que contre cette clé.
+   S.srv est faux tant que le bloc SQL v0.43.0 n'est pas lancé : tout marche alors comme avant. En démo, le code reste sur l'appareil. */
+var CLE="kotsu-cle";
+function cle(){return ssGet(CLE)||lsGet(CLE)||null;}
+function cleOut(){["kotsu-unlock",CLE].forEach(function(k){ssSet(k,null);lsDel(k);});}
+function cleGarde(c,keep){cleOut();if(!c)return;if(keep)lsSet(CLE,c);else ssSet(CLE,c);}
+function noFn(e){return /could not find|does not exist|PGRST202/i.test((e.message||"")+" "+(e.code||""));}
+/* ce qu'un enfant peut voir : les retours montrés, sans le message d'origine. C'est aussi tout ce que l'appareil garde. */
+function pubNotes(l){return l.filter(function(n){return n.shared;}).map(function(n){var o={};for(var k in n)if(k!=="original")o[k]=n[k];return o;});}
+function lireParents(){return sb.rpc("parents_lire",{p_cle:cle()}).then(function(q){
+  if(!q.error&&q.data){S.srv=true;var d=q.data;if(!d.ouvert)cleOut();return {data:d.retours||[],error:null,lock:d.code?{srv:true}:null};}
+  if(q.error&&noFn(q.error)){S.srv=false;return sb.from("teacher_notes").select("*").order("date",{ascending:false});}
+  return {data:null,error:q.error||{message:"réponse vide"},lock:{srv:true}};});}   /* base injoignable : l'espace Parents reste fermé, jamais ouvert par erreur */
+function relireParents(){return lireParents().then(function(r){if(r.error)throw r.error;S.notes=r.data||[];if("lock" in r)S.lock=r.lock;saveSnap();});}
+/* clé périmée, ou code changé sur un autre appareil : on redemande le code ; le formulaire en cours reste en brouillon */
+function cleErr(e,k){if(!/code parent à retaper/i.test(e.message||""))return false;cleOut();S.notes=pubNotes(S.notes);S.lock={srv:true};render();flash("unlock","Le code est à retaper."+(k?" Ce que vous avez écrit est gardé.":""),true);return true;}
+function relock(){var c=cle();cleOut();if(S.srv){S.notes=pubNotes(S.notes);if(c)sb.rpc("code_fermer",{p_cle:c}).then(function(){},function(){});}}
+function waitTxt(){var s=Math.max(1,Math.ceil((S.lockUntil-Date.now())/1000)),m=Math.ceil(s/60);return s<=60?s+" seconde"+(s>1?"s":""):m+" minutes";}
 function codeInput(id,lab,ac){return '<label for="'+id+'">'+lab+'<input id="'+id+'" class="codein" type="password" inputmode="numeric" autocomplete="'+ac+'" pattern="[0-9]{4,8}" minlength="4" maxlength="8" required title="4 à 8 chiffres"></label>';}
 function renderLock(v){var wait=S.lockUntil&&Date.now()<S.lockUntil;
  var h='<div class="lockwrap"><section class="card lockcard"><span class="lk-ico">'+LOCK_SVG+'</span><h1>Parents</h1><p>'+(v==="parametres"?"Les Paramètres sont protégés":"L’espace Parents est protégé")+' par le code parent.</p>';
- h+='<form class="f" id="unlockf">'+codeInput("u-code","Code parent","off")+'<label class="chkline"><input type="checkbox" id="u-keep"> Rester déverrouillé sur cet appareil (seulement le téléphone ou l’ordinateur des parents)</label><button class="btn" type="submit"'+(wait?" disabled":"")+'>Ouvrir</button>'+(wait?'<p class="msg err">Trop d’essais. Réessayez dans 30 secondes.</p>':msgHtml("unlock"))+'</form>';
+ h+='<form class="f" id="unlockf">'+codeInput("u-code","Code parent","off")+'<label class="chkline"><input type="checkbox" id="u-keep"> Rester déverrouillé sur cet appareil (seulement le téléphone ou l’ordinateur des parents)</label><button class="btn" type="submit"'+(wait?" disabled":"")+'>Ouvrir</button>'+(wait?'<p class="msg err">Trop d’essais. Réessayez dans '+waitTxt()+'.</p>':msgHtml("unlock"))+'</form>';
  h+='<details class="lockhelp"><summary>Code oublié ?</summary><p>Demandez à la personne qui gère l’Académie de le retirer pour votre famille. Vous pourrez ensuite en créer un nouveau dans Paramètres.</p></details>';
  h+='<p><a class="linkbtn" href="#accueil">Retour à l’accueil</a></p></section></div>';
  return h;}
@@ -676,9 +694,10 @@ function lockForm(){var on=lockOn();
  var h='<form class="card f" id="lockf"><p>'+(on?'Un code protège l’espace Parents et les Paramètres. Vous pouvez le changer ou le retirer.':'Protégez l’espace Parents et les Paramètres par un code de 4 à 8 chiffres. Les enfants gardent l’accès à leur page et aux Conseils.')+'</p>';
  h+='<div class="cols two">'+codeInput("l-code",on?"Nouveau code":"Code","new-password")+codeInput("l-code2","Confirmer le code","new-password")+'</div>';
  h+='<div class="btnrow"><button class="btn" type="submit">'+(on?"Changer le code":"Activer le code")+'</button>'+(on?'<button class="btn sec" type="button" data-act="lock-off">Retirer le code</button>':'')+'</div>'+msgHtml("lock");
- h+='<p class="det">C’est une porte, pas un coffre-fort : le code évite que l’espace Parents soit ouvert par erreur ou par curiosité. Ne reprenez pas le code de votre carte bancaire ou de votre téléphone.</p></form>';
+ h+='<p class="det">'+(S.srv||DEMO?'Les retours privés des professeurs ne sont envoyés à un appareil que si ce code y a été tapé. Pour le reste, c’est une porte, pas un coffre-fort : il évite que l’espace Parents soit ouvert par erreur ou par curiosité.':'C’est une porte, pas un coffre-fort : le code évite que l’espace Parents soit ouvert par erreur ou par curiosité.')+' Ne reprenez pas le code de votre carte bancaire ou de votre téléphone.</p></form>';
  return h;}
 function saveLock(v,done){if(DEMO){S.lock=v;done();return;}
+ if(S.srv){sb.rpc("code_retirer",{p_cle:cle()}).then(function(r){if(r.error){if(!cleErr(r.error))flash("lock","Erreur : "+r.error.message,true);}else{S.lock=null;cleOut();done();}});return;}
  var q=v?sb.from("settings").upsert({key:"parent_lock",value:v,updated_at:new Date().toISOString()}):sb.from("settings").delete().eq("key","parent_lock");
  q.then(function(r){if(r.error)flash("lock","Erreur : "+r.error.message,true);else{S.lock=v;done();}});}
 var GEAR='<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zm8.2 4.7-.1-1.2 2-1.6-2-3.4-2.4.9a8 8 0 0 0-2-1.2L15.3 4h-4l-.4 2.7a8 8 0 0 0-2 1.2l-2.4-.9-2 3.4 2 1.6a8 8 0 0 0 0 2.4l-2 1.6 2 3.4 2.4-.9a8 8 0 0 0 2 1.2l.4 2.7h4l.4-2.7a8 8 0 0 0 2-1.2l2.4.9 2-3.4-2-1.6z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>';
@@ -779,6 +798,8 @@ function noteForm(){
  return h;}
 function renderNotesParents(){
  var h='<section class="card wide notes-card"><div class="ftitle">'+picto("Prof",36)+'<h2>Retours des professeurs</h2></div><p class="det">Le message d’origine reste privé. L’enfant ne voit que la version pour lui, et seulement si vous cochez « Montrer ».</p>';
+ if((S.srv||DEMO)&&!lockOn())h+='<p class="det">Avec un code parent, les retours privés ne sont envoyés qu’aux appareils où il a été tapé. '+goBtn("linkbtn","#parametres/code","Créer un code parent")+'</p>';
+ if(S.offline)h+='<p class="det">Hors ligne : les retours privés et les messages d’origine s’afficheront avec internet.</p>';
  if(!S.notes.length)h+='<p class="none">Aucun retour pour le moment.</p>';
  children().forEach(function(c){var ns=notesFor(c.id).filter(function(n){return n.child===c.id||n.child==="tous";});if(!ns.length)return;
   var row=function(n){var gid=goalId(n);
@@ -1213,7 +1234,7 @@ function readingClick(t){
  return false;}
 /* ------------------------------------------------------------ confirmation avant de supprimer (0.33.0) */
 /* La même partout : ce qui va disparaître, « Garder » sous le doigt, et « Oui » ignoré pendant une demi-seconde (double toucher). */
-function delRow(table,id,aft){sb.from(table).delete().eq("id",id).then(function(r){if(r.error)flash("global","Pas supprimé : "+(netErr(r.error.message)?"pas de réseau, réessayez dans un moment.":r.error.message),true);else aft();},function(){flash("global","Pas supprimé : pas de réseau, réessayez dans un moment.",true);});}
+function delRow(table,id,aft){(S.srv&&table==="teacher_notes"?sb.rpc("retours_effacer",{p_cle:cle(),p_id:id}):sb.from(table).delete().eq("id",id)).then(function(r){if(r.error&&cleErr(r.error))return;if(r.error)flash("global","Pas supprimé : "+(netErr(r.error.message)?"pas de réseau, réessayez dans un moment.":r.error.message),true);else aft();},function(){flash("global","Pas supprimé : pas de réseau, réessayez dans un moment.",true);});}
 function closeDel(){var o=document.getElementById("conf");if(!o)return;o.remove();var b=S.confBack;S.confBack=null;if(b&&document.contains(b))b.focus({preventScroll:true});}
 function askDel(d,btn,ok){closeDel();S.confBack=btn;var o=document.createElement("div");o.id="conf";var w=document.querySelector("#root .wrap");if(w)o.style.cssText=w.style.cssText;
  o.innerHTML='<div class="conf-bg"></div><div class="conf-box" role="alertdialog" aria-modal="true" aria-labelledby="conf-t" aria-describedby="conf-d"><h2 id="conf-t">'+esc(d.t)+'</h2><div id="conf-d">'+(d.w?'<p class="conf-w">'+esc(d.w)+'</p>':'')+'<p>'+esc(d.x)+'</p></div><div class="conf-act"><button type="button" class="btn" data-conf="no">Garder</button><button type="button" class="btn sec conf-yes" data-conf="yes">'+esc(d.yes||"Oui, supprimer")+'</button></div></div>';
@@ -1883,7 +1904,7 @@ function impWrite(){var im=S.imp;if(!im||!im.d||im.busy)return;var d=im.d;
  if(d.settings)Object.keys(d.settings).forEach(function(k){if(k!=="parent_lock"&&k!=="derniere_sauvegarde")jobs.push(sb.from("settings").upsert({key:k,value:d.settings[k]}));});
  if(d.plans&&d.plans.length)jobs.push(sb.from("plans").upsert(d.plans.map(sansFam)));
  if(!(tb.checks&&tb.checks.length))for(var i=0;i<ids.length;i+=400)jobs.push(sb.from("checks").upsert(ids.slice(i,i+400).map(function(id){return {id:id,done:true};})));
- Object.keys(tb).forEach(function(t){if(BK_TABLES.indexOf(t)<0)return;var rows=tb[t]||[];for(var j=0;j<rows.length;j+=400)jobs.push(sb.from(t).upsert(rows.slice(j,j+400).map(sansFam)));});
+ Object.keys(tb).forEach(function(t){if(BK_TABLES.indexOf(t)<0)return;var rows=tb[t]||[];for(var j=0;j<rows.length;j+=400){var lot=rows.slice(j,j+400).map(sansFam);jobs.push(t==="teacher_notes"&&S.srv?sb.rpc("retours_ecrire",{p_cle:cle(),p_lignes:lot}):sb.from(t).upsert(lot));}});
  Promise.all(jobs).then(function(rs){S.imp=null;var bad=rs.filter(function(r){return r.error;})[0];if(bad)flash("import","Une partie n’a pas pu être remise : "+bad.error.message,true);else{flash("import","Sauvegarde remise.");loadAll();}},function(e){S.imp=null;flash("import","Une partie n’a pas pu être remise : "+e.message,true);});}
 /* ------------------------------------------------------------ vos données (0.42.0) : durées, télécharger pour lire, départ d'une famille */
 var ERASE_SQL="Il manque une mise à jour de la base : la personne qui gère l’Académie doit lancer le bloc SQL « v0.42.0 ».";
@@ -1943,7 +1964,7 @@ function doData(){
 
 /* Ce que cet appareil garde d'une famille : la famille en cours (clés « kotsu-… ») ou une autre, mise de côté (« @famille|… ») */
 function famIds(){var a=lsGet(OWN),o=a?[a]:[];lsKeys().forEach(function(k){var m=/^@([0-9a-f-]{36})\|/.exec(k||"");if(m&&o.indexOf(m[1])<0)o.push(m[1]);});return o;}
-function famForget(id){var me=lsGet(OWN)===id;lsKeys().forEach(function(k){if(k.indexOf("@"+id+"|")===0||(me&&/^kotsu-/.test(k)))lsDel(k);});if(me){ssSet("kotsu-unlock",null);ssSet("planning-day",null);}}
+function famForget(id){var me=lsGet(OWN)===id;lsKeys().forEach(function(k){if(k.indexOf("@"+id+"|")===0||(me&&/^kotsu-/.test(k)))lsDel(k);});if(me){cleOut();ssSet("planning-day",null);}}
 /* Une famille effacée depuis un autre appareil : on vide sa copie ici. Rien n'est touché sans un « non » clair de la base. */
 function famGone(){var own=lsGet(OWN),gone=false;if(DEMO||!sb||!sb.rpc||!navigator.onLine)return Promise.resolve(false);
  return Promise.all(famIds().map(function(id){return sb.rpc("famille_existe",{f:id}).then(function(q){if(!q.error&&q.data===false){famForget(id);if(id===own)gone=true;}},function(){});})).then(function(){return gone;});}
@@ -1964,7 +1985,7 @@ function eraseGo(pw){
   return sb.auth.signInWithPassword({email:u.email,password:pw});}).then(function(r){
   if(r.error){var m=String(r.error.message||"");non(/invalid login credentials/i.test(m)?"Mot de passe incorrect : rien n’a été effacé.":netErr(m)?"Pas de réseau : rien n’a été effacé.":"Rien n’a été effacé : "+m);return;}
   return sb.rpc("effacer_ma_famille").then(function(q){
-   if(q.error){var m=String(q.error.message||"");non(/could not find|does not exist|PGRST202/i.test(m+" "+(q.error.code||""))?ERASE_SQL:netErr(m)?"Réseau coupé pendant l’effacement : rouvrez l’Académie pour voir où il en est.":"Rien n’a été effacé : "+m);return;}
+   if(q.error){var m=String(q.error.message||"");non(noFn(q.error)?ERASE_SQL:netErr(m)?"Réseau coupé pendant l’effacement : rouvrez l’Académie pour voir où il en est.":"Rien n’a été effacé : "+m);return;}
    S.erBusy=false;S.gone=true;if(own)famForget(own);lsDel(SNAP);lsDel(BRK);sortir(renderGone);});
  }).catch(function(e){non(netErr(e.message)?"Pas de réseau : rien n’a été effacé.":"Rien n’a été effacé : "+e.message);});}
 function settingsClick(t){var x;
@@ -2501,8 +2522,9 @@ function bindForms(){
   var edit=S.editNote;
   var ok=function(x){if(edit)S.notes=S.notes.map(function(n){return String(n.id)===String(edit)?x:n;});else S.notes.unshift(x);brDel("notef:"+(edit||""));S.editNote=null;S.open=S.open||{};S.open.notef=false;okBar(edit?"Retour modifié.":"Retour enregistré.");if(!retour()){render();window.scrollTo(0,0);}};
   if(DEMO){row.id=edit||("demo-"+Date.now());ok(row);return;}
-  var q=edit?sb.from("teacher_notes").update(row).eq("id",edit).select():sb.from("teacher_notes").insert(row).select();
-  q.then(function(r){if(r.error)flash("note","Erreur : "+r.error.message,true);else ok(r.data[0]);});
+  if(S.srv&&edit)row.id=edit;
+  var q=S.srv?sb.rpc("retours_ecrire",{p_cle:cle(),p_lignes:[row]}):edit?sb.from("teacher_notes").update(row).eq("id",edit).select():sb.from("teacher_notes").insert(row).select();
+  q.then(function(r){if(r.error){if(!cleErr(r.error,true))flash("note","Erreur : "+r.error.message,true);}else ok(r.data[0]);});
  });
  if((f=document.getElementById("stampf")))f.addEventListener("submit",function(e){
   e.preventDefault();
@@ -2531,6 +2553,14 @@ function bindForms(){
  });
  if((f=document.getElementById("unlockf")))f.addEventListener("submit",function(e){
   e.preventDefault();var c=val("u-code");var keep=document.getElementById("u-keep").checked;
+  if(S.lock.srv){
+   if(S.offline||!navigator.onLine){flash("unlock","Pas de réseau : le code se vérifie avec internet.",true);return;}
+   if(S.lockBusy)return;S.lockBusy=true;
+   sb.rpc("code_ouvrir",{p_code:c,p_garder:keep}).then(function(q){
+    if(q.error)throw q.error;var d=q.data||{};
+    if(d.ok){cleGarde(d.cle,keep);if(!d.code)S.lock=null;return relireParents().then(function(){S.lockBusy=false;render();window.scrollTo(0,0);});}
+    S.lockBusy=false;if(d.attendre>0){S.lockUntil=Date.now()+d.attendre*1000;setTimeout(render,d.attendre*1000+500);render();}else flash("unlock","Code incorrect.",true);
+   }).catch(function(er){S.lockBusy=false;flash("unlock",netErr(er.message)?"Pas de réseau : réessayez dans un moment.":"Erreur : "+er.message,true);});return;}
   sha(S.lock.s+":"+c).then(function(hh){
    if(hh===S.lock.h){S.lockFails=0;ssSet("kotsu-unlock",hh);if(keep)lsSet("kotsu-unlock",hh);render();window.scrollTo(0,0);}
    else{S.lockFails=(S.lockFails||0)+1;if(S.lockFails>=5){S.lockFails=0;S.lockUntil=Date.now()+30000;setTimeout(render,30500);render();}else flash("unlock","Code incorrect.",true);}
@@ -2540,9 +2570,13 @@ function bindForms(){
   e.preventDefault();var c=val("l-code"),c2=val("l-code2");
   if(!/^[0-9]{4,8}$/.test(c)){flash("lock","Le code doit faire 4 à 8 chiffres.",true);return;}
   if(c!==c2){flash("lock","Les deux codes ne sont pas identiques.",true);return;}
+  var okTxt=function(was){return was?"Code changé. Les autres appareils le demanderont à la prochaine ouverture.":"Code activé. Notez-le : il sera demandé pour ouvrir l’espace Parents et les Paramètres.";};
+  if(S.srv&&!DEMO){var w0=lockOn(),k0=!!lsGet(CLE);
+   sb.rpc("code_changer",{p_cle:cle(),p_code:c,p_garder:k0}).then(function(r){if(r.error){if(!cleErr(r.error))flash("lock",netErr(r.error.message)?"Pas de réseau : le code n’a pas changé.":"Erreur : "+r.error.message,true);return;}
+    S.lock={srv:true};cleGarde(r.data,k0);saveSnap();flash("lock",okTxt(w0));},function(){flash("lock","Pas de réseau : le code n’a pas changé.",true);});return;}
   var was=lockOn(),keep=lockOn()&&lsGet("kotsu-unlock")===S.lock.h;var salt=newSalt();
   sha(salt+":"+c).then(function(hh){var v={h:hh,s:salt,at:TODAY};
-   saveLock(v,function(){ssSet("kotsu-unlock",hh);if(keep)lsSet("kotsu-unlock",hh);flash("lock",was?"Code changé. Les autres appareils le demanderont à la prochaine ouverture.":"Code activé. Notez-le : il sera demandé pour ouvrir l’espace Parents et les Paramètres.");});
+   saveLock(v,function(){ssSet("kotsu-unlock",hh);if(keep)lsSet("kotsu-unlock",hh);flash("lock",okTxt(was));});
   }).catch(function(er){flash("lock",er.message,true);});
  });
  var sel=document.getElementById("oldweek");
@@ -2660,7 +2694,7 @@ root.addEventListener("click",function(e){
  if(t.getAttribute("data-act")==="tour"){tourStart(tourKey());return;}
  if(t.getAttribute("data-act")==="wx-off"){WX.d=null;famSet("meteo",function(v){delete v.meteo;});reFocus("#wx-lat");return;}
  if(t.getAttribute("data-act")==="lock-now"){relock();location.hash="#accueil";return;}
- if(t.getAttribute("data-act")==="lock-off"){askDel({t:"Retirer le code parent ?",x:"L’espace Parents et les Paramètres seront ouverts à tous.",yes:"Oui, retirer"},t,function(){saveLock(null,function(){relock();flash("lock","Code retiré : l’espace Parents est de nouveau ouvert à tous.");});});return;}
+ if(t.getAttribute("data-act")==="lock-off"){askDel({t:"Retirer le code parent ?",x:"L’espace Parents, les Paramètres et les retours privés des professeurs seront ouverts à tous.",yes:"Oui, retirer"},t,function(){saveLock(null,function(){relock();flash("lock","Code retiré : l’espace Parents est de nouveau ouvert à tous.");});});return;}
  if(t.getAttribute("data-act")==="install"){var ev=S.installEvt;if(ev){ev.prompt();ev.userChoice.then(function(){S.installEvt=null;render();});}return;}
  if(t.getAttribute("data-act")==="mis-open"){S.mis={open:true,tab:"one"};render();reFocus("#mi-kind");return;}
  if(t.getAttribute("data-act")==="mis-close"){brDel("misf:"+curView());brDel("misl:"+curView());S.mis=null;render();return;}

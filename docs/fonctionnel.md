@@ -216,7 +216,9 @@ Depuis la 0.21, quatre onglets (adresses `#parents`, `#parents/enfants`, `#paren
 - Facultatif. S'il existe, l’espace Parents et les Paramètres affichent d'abord l'écran de saisie du code.
 - Toujours ouverts sans code : accueil, pages des enfants (y compris « Proposer une idée »), Conseils.
 - Déverrouillage valable jusqu'à la fermeture de l'appli, ou durablement sur l'appareil si la case est cochée.
-- Changer le code reverrouille les autres appareils. 5 codes faux : 30 secondes d'attente.
+- Changer le code reverrouille les autres appareils. 5 codes faux : 30 secondes d'attente ; 10 : 5 minutes ; ensuite une heure tous les 5 essais (0.43).
+- **Retours privés et messages d'origine des professeurs** (0.43) : envoyés seulement à un appareil où le code a été tapé, jamais gardés dessus. Hors ligne,
+  seuls les retours montrés à l'enfant s'affichent. Sans code parent, ils sont ouverts à tous, et l'écran « Retours » propose d'en créer un.
 
 ## 4 quater. Bilan de la semaine (0.15)
 

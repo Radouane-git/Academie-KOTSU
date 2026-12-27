@@ -27,7 +27,7 @@ function q(t){let op='sel',arg=null,eqs=[],after=null,lim=1000;const b={select()
   else if(op==='del'){out=[];DB[t]=DB[t].filter(x=>!m(x));}
   else{out=DB[t].filter(m).map(j);if(after)out=out.filter(x=>x[after[0]]>after[1]);out=out.slice(0,lim);}
   res({data:out,error:null})},30)).then(ok,ko)}};return b}
-window.supabase={createClient:()=>({from:q,channel:()=>({on(){return this},subscribe(){return this}}),auth:{getSession:()=>Promise.resolve({data:{session:{user:{}}}}),onAuthStateChange(){},mfa:{}}})};})();
+window.supabase={createClient:()=>({from:q,rpc:()=>Promise.resolve({data:null,error:{message:"absent",code:"PGRST202"}}),channel:()=>({on(){return this},subscribe(){return this}}),auth:{getSession:()=>Promise.resolve({data:{session:{user:{}}}}),onAuthStateChange(){},mfa:{}}})};})();
 """
 INIT = "for (const k of %s) localStorage.setItem('kotsu-tour-'+k,'1');" % json.dumps(KEYS)
 

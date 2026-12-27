@@ -32,6 +32,9 @@ schéma, **sans droits donnés d'office** (pas de « alter default privileges »
 Durées et départ d'une famille (0.42), chacun sur une base neuve : `psql -v ON_ERROR_STOP=1 essai -f tests/menage.sql` et
 `python3 tests/recette_donnees.py essai` (démo, puis une famille effacée depuis un de ses quatre appareils).
 
+Code parent et retours privés (0.43), sur une base arrêtée juste avant le bloc : `python3 tests/base_essai.py essai v0.42.0`, puis
+`psql -v ON_ERROR_STOP=1 essai -f tests/code_parent.sql` ou `python3 tests/recette_code_parent.py essai` (téléphone d'enfant, téléphone de parent, PC partagé).
+
 Préversion : donner son adresse en argument, ex. `python3 tests/recette_parcours.py "http://localhost:8765/preview/?demo"`
 (même chose pour les autres scripts) ; comparer avec le résultat sur la production, seules les différences comptent.
 

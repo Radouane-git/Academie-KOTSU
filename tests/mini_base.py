@@ -50,7 +50,7 @@ def executer(base, qui, methode, table, params, corps, prefer):
             where.append(f"{nom(k)} {OPS[op]} {lit(x)}")
     w = " where " + " and ".join(where) if where else ""
     if methode == "RPC":
-        q = f"select to_json(public.{nom(table)}(" + ",".join(f"{nom(k)} => {lit(v)}" for k, v in (corps or {}).items()) + "))"
+        q = f"select to_json(public.{nom(table)}(" + ",".join(f"{nom(k)} => " + ("null" if v is None else lit(json.dumps(v, ensure_ascii=False) if isinstance(v, (dict, list)) else v)) for k, v in (corps or {}).items()) + "))"
     elif methode == "GET":
         q = f"select coalesce(json_agg(r),'[]') from (select {cols} from public.{nom(table)}{w}{order}{limit or ' limit 1000'}) r"
     else:
