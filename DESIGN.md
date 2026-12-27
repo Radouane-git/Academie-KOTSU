@@ -77,6 +77,16 @@ Interligne 1,5. Majuscules espacées pour de courtes étiquettes seulement.
   commune (`askDel`) : quoi, pour qui, « Garder » sous le doigt, « Oui, supprimer » à contour corail foncé.
 - Chaque écran qu'on ouvre a son adresse : le « retour » du téléphone ramène un cran en arrière.
 
+## Repères et couleurs (0.40.0)
+
+- **Toujours savoir où je suis, comment revenir, ce qui m'attend.** Un onglet ouvre toujours le même endroit ; le « retour » retrouve la hauteur de page.
+- Une action qui se place « à côté » d'un titre va **sous** ce titre, à la même place pour tous (« Changer ma couleur » sous le prénom).
+- **Confirmation d'un formulaire** (`okBar`) : bandeau bleu nuit fixé en haut, 6 secondes, ou jusqu'à × s'il propose une suite (deux boutons au plus).
+  Un formulaire ouvert par « Modifier » ramène à la ligne de départ, ouverte et encadrée.
+- **Fenêtre d'une mission** : le bas (boutons) est toujours visible, seul le milieu défile.
+- 19 pastilles de couleur : 4 par ligne sur téléphone, 7 sur ordinateur, le nom toujours écrit.
+- Un reste non fait se dit sans reproche : « Pas cochée ce matin », « À rattraper ».
+
 ## Écrans secondaires (0.34.0)
 
 - L'essentiel sur le premier écran, le reste en lignes à ouvrir (`.pline`) avec un résumé sous le titre ; « Nouveau » en pastille verte.

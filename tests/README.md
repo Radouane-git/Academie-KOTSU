@@ -6,7 +6,7 @@ Ils servent avant chaque version importante, en complément de la liste `docs/re
 ```bash
 cd site && python3 -m http.server 8765 &      # le site en local
 python3 tests/recette_mise_en_page.py         # 4 largeurs : débordements, bandeau sur une ligne, zones < 44 px, erreurs JS
-python3 tests/recette_contrastes.py           # contraste du texte (4,5:1, ou 3:1 pour les grands titres), puis écrans des enfants dans les 9 couleurs de héros, journée bouclée
+python3 tests/recette_contrastes.py           # contraste du texte (4,5:1, ou 3:1 pour les grands titres), puis écrans des enfants dans les 19 couleurs de héros, journée bouclée
 python3 tests/recette_clavier.py              # contour visible à chaque élément atteint avec Tab
 python3 tests/recette_parcours.py             # 85 parcours : Parents → Semaine sur un écran, chemin du jour sans défiler, Annuler, Je fais le point, tuiles des Actions, A10 (saisie rapide), Commencer, cocher, livres, sceau, message du mentor, mission (ajouter, modifier, supprimer), alerte traitée, contre-proposition…
 python3 tests/recette_coches.py               # plus de 1 000 coches : une coche reste cochée après relecture (fausse base)
@@ -17,6 +17,7 @@ python3 tests/recette_primaire.py           # primaire et atelier d’origami : 
 python3 tests/recette_missions_enfant.py    # un enfant propose une mission ou une liste, un parent valide (3 largeurs, fausse base, synchro)
 python3 tests/recette_missions_jour.py      # une mission saisie à la main n'apparaît que le jour choisi, une seule fois (fausse base, vraie synchro)
 python3 tests/recette_renommage.py           # Kizuna → KOTSU : rien de perdu sur l'appareil, ancienne adresse renvoyée à la nouvelle (sert lui-même le site)
+python3 tests/recette_reperes.py             # 0.40 : mission du moment, retour au jour même, « retour » du téléphone, confirmations, comptes, emploi du temps, version, 19 couleurs (démo recalculée au 15/12/2026)
 python3 tests/recette_carnet.py              # fiche du carnet de lecture : ordre des chapitres et des pages, impression sans boutons, fichier Word (téléphone et ordinateur)
 ```
 

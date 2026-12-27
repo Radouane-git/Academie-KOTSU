@@ -29,8 +29,11 @@ de l'ENT, et qu'il coche lui-même. Les parents suivent l'avancement, ajoutent c
 - Adresses : `#accueil`, `#<enfant>`, `#<enfant>/semaine`, `#<enfant>/livres`, `#<enfant>/parcours` (anciennes adresses
   `/tampons` et `/dossier` redirigées), `#<enfant>/equipe` (0.23), `#parents`,
   `#parametres` (une rubrique : `#parametres/enfants` (0.35), `/couleurs`, `/code`, `/vacances`, `/meteo`, `/appareil`, `/sauvegarde`, `/avance`, 0.34), `#conseils`.
-- Sections de l'enfant (0.23) : Aujourd'hui, Ma semaine (planning ou horaires), Équipe, Bibliothèque, Mon parcours ;
-  l'ancienne adresse `#<enfant>/edt` ouvre Ma semaine sur les horaires.
+- Sections de l'enfant (0.23) : Aujourd'hui, Ma semaine (vue d'ensemble ou emploi du temps), Équipe, Bibliothèque, Mon parcours ;
+  `#<enfant>/edt` ouvre Ma semaine sur l'emploi du temps.
+- **Repères (0.40)** : l'onglet Aujourd'hui ouvre toujours le jour même, l'onglet Semaine toujours la vue d'ensemble de la semaine en cours. Le jour
+  d'Aujourd'hui et la semaine regardée ailleurs (Ma semaine, Parents) sont indépendants. Le « retour » du téléphone retrouve la hauteur de page quittée.
+- **Bas de page (0.40)** : état de la synchro et « Version x.y.z » (sauf dans l'atelier d'origami).
 - Ordinateur : sections en haut, profils en pastilles à droite. Téléphone : sections en barre du bas,
   profils derrière l'avatar en haut à droite.
 - Installable comme une appli (« KOTSU », icône コツ) sur iPhone, Android et ordinateur.
@@ -44,21 +47,24 @@ La journée, et rien qu'elle (0.31). Dans l'ordre :
 - **Carte d'élève** aux couleurs de l'enfant : date, salutation, missions faites et restantes, grade et promotion.
   Sur ordinateur, aussi l'anneau du jour et « Ma semaine : x % ».
 - **Bande des 7 jours**, seul endroit pour changer de jour (✓ bouclé, point aujourd'hui, rond jour passé non terminé),
-  avec **‹ ›** pour passer à la semaine d'avant ou d'après.
+  avec **‹ ›** pour passer à la semaine d'avant ou d'après. Un autre jour affiche « ← Revenir à aujourd'hui » (0.40).
 - **Message du mentor non lu** (téléphone) : deux lignes, « Lire » puis « J'ai lu » (mémorisé sur l'appareil).
-- **Le chemin du jour** : toutes les étapes dans l'ordre ; la première mission non faite porte **Commencer**.
+- **Le chemin du jour** : toutes les étapes dans l'ordre ; la mission mise en avant porte **Commencer**. Depuis la 0.40, elle suit l'heure : la
+  journée a trois moments (matin avant 12h, après-midi avant 17h, soir) ; une mission pas cochée d'un moment passé reste à sa place avec « Pas cochée
+  ce matin » (ou « cet après-midi »), et on met en avant la première du moment présent ou d'après : « À faire maintenant », ou « Prochaine mission » si
+  elle commence dans plus de 30 minutes. S'il ne reste que des missions passées : « À rattraper · prévue à… ».
 - **Je fais le point** (à partir de 2 missions restantes, pas pour un jour à venir) : liste à cases, un seul
   « Valider », puis une seule question « C'était comment ? » (la mission la plus difficile est proposée, modifiable).
 - **Nouvelle mission** (0.38.0 : carte corail au-dessus du chemin ; missions pas encore placées par la synchro, donc pas encore cochables).
 - **Pour toi aujourd'hui** (téléphone), replié : vacances, épreuve, pour demain, message lu, objectif, conseil.
 - **Annuler** : bandeau de quelques secondes après une coche.
 - **Écran « mission en cours »** : consigne en grand, barre de progression, **C'est fait** (coche et passe à la suivante),
-  **Plus tard** (ferme). Échap ferme aussi.
+  **Plus tard** (ferme). Échap ferme aussi. Les boutons du bas restent toujours à l'écran ; les conseils se cachent une fois la mission faite (0.40).
 - **Emploi du temps du jour** (repliable) : cours, salles, cours annulés barrés, bouton **Prof absent** / **Rétablir**.
 - **Le chemin du jour** : toutes les étapes de la soirée dans l'ordre. On coche en touchant le **rond** ;
   toucher le **nom** ouvre l'écran mission. Les pauses, repas et coucher sont des repères non cochables.
 - **Relire les leçons** : une pastille par matière du jour et du lendemain ; message
-  « Pas de leçon à relire pour demain » si le lendemain n'a pas cours. Compte pour **une** mission.
+  « Pas de leçon à relire pour demain » si le lendemain n'a pas cours. Compte pour **une mission par matière**, partout (0.40 ; avant, une seule dans Aujourd'hui).
 - **Pas de place avant le coucher** : encadré des missions qui ne rentrent pas dans la journée (voir § 5.4).
 - Colonne de droite sur ordinateur (dans « Pour toi » sur téléphone) : **message du mentor** (« Pour toi » s'il vise l'enfant,
   « Pour toute la promotion » s'il vise tous ; le plus récent des 4 derniers jours, le message personnel d'abord),
@@ -73,8 +79,8 @@ La journée, et rien qu'elle (0.31). Dans l'ordre :
 - **Aide** à la première visite : « Touche le rond quand une mission est faite » (bouton Compris).
 
 ### 3.2 Ma semaine
-La vue d'ensemble (0.31), sans liste de jours. En haut, le choix **Vue d'ensemble** ou **Horaires** (l'emploi du temps
-de la semaine, § 4 quinquies) et **‹ ›** pour changer de semaine.
+La vue d'ensemble (0.31), sans liste de jours. En haut, le choix **Vue d'ensemble** ou **Emploi du temps**
+(§ 4 quinquies, « Horaires » avant la 0.40) et **‹ ›** pour changer de semaine.
 - **En un coup d'œil** : journées bouclées, en retard, à venir ; missions faites sur le total. Depuis la 0.34.0, même compte que Mon parcours et les
   grades : « Relire les leçons » compte une mission par matière, un loisir daté compte aussi.
 - **Épreuves à venir** avec un compte à rebours (Auj., J-1, J-4…), les épreuves passées repliées.
@@ -96,6 +102,9 @@ Livres terminés (titre, auteur, pages, date), total de livres et de pages, bout
 (formulaire avec Annuler).
 
 ### 3.4 Mon parcours (0.22, refait en 0.34)
+**Changer ma couleur** (0.40), sous le prénom : 19 couleurs, un toucher change toute la page et se garde tout seul, « Annuler » 8 secondes. L'enfant ne
+change que la sienne, sans code parent ; la même couleur que quelqu'un d'autre est permise. Les parents peuvent toujours tout changer dans Paramètres.
+
 Visible sans défiler sur un téléphone : la **carte d'élève** (insigne, grade, promotion, barre vers le grade suivant, kanji 道 en
 filigrane) ; **la semaine** en nombre et en pourcentage (« 3 / 14 missions = 21 % », objectif, calcul au toucher), avec la même
 règle que les grades (80 %, pourcentage arrondi ; vacances ou semaine sans mission : « ne compte pas ») ; **les 6 grades** sur une
@@ -221,10 +230,10 @@ Depuis la 0.21, quatre onglets (adresses `#parents`, `#parents/enfants`, `#paren
 
 ## 4 quinquies. Emploi du temps de la semaine (0.16)
 
-- Section « Emploi du temps » de chaque enfant (5e section, « Horaires » sur téléphone).
+- Dans Ma semaine, bouton « Emploi du temps ». Sur téléphone, il s'ouvre sur la colonne du jour ; la place choisie au doigt est gardée (0.40).
 - Sources : cours d'EcoleDirecte (`plans.data.children[id].lessons`, annulations comprises) et activités de
   `settings.famille.children[].activities` (jour, début, fin, libellé, `sport`).
-- Couleurs : École ; Cours et soutien (toute activité non sportive) ; Sport (`sport: true` ou libellé sportif).
+- Couleurs : École ; Cours et soutien (toute activité non sportive) ; Sport (`sport: true` ou libellé sportif ; « Gymnase » est un lieu, pas un sport).
 - Les cours consécutifs de la même matière forment un seul bloc.
 
 ## 4 sexies. Carnet et fiche de lecture (0.18, fiche du carnet 0.27, refonte 0.33)

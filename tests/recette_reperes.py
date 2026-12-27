@@ -3,15 +3,13 @@
 # Rejoue un mardi d'école (15/12/2026), à l'heure voulue, avec la démo recalculée pour ce jour-là : le résultat ne dépend pas de la date du test.
 import asyncio, datetime, json, pathlib, re, sys
 from playwright.async_api import async_playwright
+from demo_fixe import sert_demo
 from navigateur import CHROME
 U = sys.argv[1] if len(sys.argv) > 1 else "http://localhost:8765/?demo"
 SITE = pathlib.Path(__file__).resolve().parent.parent / "site" / ("preview" if "/preview/" in U else "")
 KEYS = ["accueil", "jour", "semaine", "edt", "livres", "parcours", "equipe", "parents", "parents-enfants", "parents-retours", "parents-actions", "bilan",
         "conseils", "parametres", "enfants", "ori-jour", "ori-semaine", "ori-collection"]
 J = "2026-12-15"
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "scripts"))
-import demo_data  # noqa: E402
-DEMO = json.dumps(demo_data.demo(datetime.date.fromisoformat(J)), ensure_ascii=False)
 R = []
 
 
@@ -27,7 +25,7 @@ async def run():
             c = await b.new_context(viewport={"width": taille[0], "height": taille[1]}, has_touch=taille[0] < 800)
             await c.add_init_script("if(!sessionStorage.getItem('init')){sessionStorage.setItem('init','1');localStorage.clear();for(const k of %s)localStorage.setItem('kotsu-tour-'+k,'1');localStorage.setItem('kotsu-hint-check','1')}" % json.dumps(KEYS))
             await c.clock.set_fixed_time(datetime.datetime.fromisoformat(f"{jour}T{heure}:00"))
-            await c.route("**/demo.json*", lambda route: route.fulfill(status=200, content_type="application/json", body=DEMO))
+            await sert_demo(c, J)
             pg = await c.new_page(); pg.set_default_timeout(4000); pg.errs = []; pg.on("pageerror", lambda e: pg.errs.append(str(e)))
             await pg.goto(url + "#" + h); await pg.wait_for_timeout(900)
             return pg

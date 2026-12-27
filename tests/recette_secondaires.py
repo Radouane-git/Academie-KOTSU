@@ -3,6 +3,7 @@
 import sys, asyncio, json, datetime, pathlib, tempfile
 from playwright.async_api import async_playwright
 from navigateur import CHROME
+from demo_fixe import sert_demo
 from recette_saisie import FAKE, INIT, SITE, RACINE, U
 R = []
 def ok(n, c, i=""): R.append(("OK " if c else "ÉCHEC ") + n + ("" if c or i == "" else " — " + str(i)))
@@ -12,6 +13,7 @@ HAUT = "document.querySelector('.foot').getBoundingClientRect().top+scrollY"
 async def page(b, j, extra=()):
     ctx = await b.new_context(viewport={"width": 390, "height": 844}, service_workers="block"); await ctx.add_init_script(INIT)
     for x in extra: await ctx.add_init_script(x)
+    await sert_demo(ctx)
     await ctx.clock.set_fixed_time(jour(j)); pg = await ctx.new_page(); pg.set_default_timeout(6000); errs = []; pg.on("pageerror", lambda e: errs.append(str(e)))
     async def go(h): await pg.evaluate("h=>{location.hash=h}", "#" + h); await pg.wait_for_timeout(300)
     return ctx, pg, go, errs

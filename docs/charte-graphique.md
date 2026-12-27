@@ -66,7 +66,7 @@ Version « ombre bleue » (choisie le 26/12, dans l'appli depuis la 0.39 ; c'est
 | Lignes | `#DCE7E6` | séparateurs, bordures de cartes |
 | Rouge tampon | `#C62E3A` | tampon |
 
-### 5.2 Couleurs de héros (une par profil, au choix dans Paramètres)
+### 5.2 Couleurs de héros (une par profil, au choix de l'enfant dans Parcours, ou d'un parent dans Paramètres)
 | Nom | Fond | Accent | Texte |
 |---|---|---|---|
 | Lagon | `#0E5E6F` | `#FF6B4A` | blanc |
@@ -78,13 +78,23 @@ Version « ombre bleue » (choisie le 26/12, dans l'appli depuis la 0.39 ; c'est
 | Brasier | `#C62E3A` | `#FFC93C` | blanc |
 | Émeraude | `#1E7A4E` | `#F2C94C` | blanc |
 | Éclair | `#F2B705` | `#16181D` | `#2B2100` |
+| Cobalt (0.40) | `#2358CC` | `#FFC93C` | blanc |
+| Cosmos (0.40) | `#2E32A0` | `#5CD6FF` | blanc |
+| Orchidée (0.40) | `#A32A97` | `#FFD166` | blanc |
+| Grenat (0.40) | `#8E1540` | `#FF9F5A` | blanc |
+| Volcan (0.40) | `#BF4A08` | `#FFD84D` | blanc |
+| Bronze (0.40) | `#8C5200` | `#FFC857` | blanc |
+| Bambou (0.40) | `#547800` | `#FFE14D` | blanc |
+| Glacier (0.40) | `#3FBDF0` | `#16181D` | `#062330` |
+| Glycine (0.40) | `#B391FF` | `#2F1170` | `#1A0F3D` |
+| Néon (0.40) | `#9FD01C` | `#16181D` | `#1A2400` |
 
 Règle pour une nouvelle couleur : contraste d'au moins **4,5:1** entre le texte et le fond
 (vérifié avant ajout ; ex. Jade a été foncé à `#14806D` pour cette raison).
 Texte posé **sur la couleur d'accent** (0.26.1) : variable `--accfg`, même règle que le chiffre du bouclier
 (`#FFE58A` si l'accent est sombre, sinon `#082A31`). Couleur du profil utilisée **comme texte sur fond clair** (liens,
 jour en cours dans Semaine) : variable `--childfg` (couleur de texte du héros si son fond est clair, cas Éclair).
-Le test de contraste passe sur les 9 couleurs.
+Le test de contraste passe sur les 19 couleurs.
 
 ## 6. Éléments
 
@@ -127,5 +137,5 @@ Le test de contraste passe sur les 9 couleurs.
 - Sections depuis la 0.22 : Aujourd'hui, Ma semaine, Emploi du temps, Bibliothèque, Mon parcours ; plus de flamme.
   Menu des profils : enfants, Parents, Conseils, puis **Paramètres toujours en dernier**. À droite, le bouton **Aide** (ampoule et mot) relance la visite guidée de l'écran.
 - Écran moyen (901 à 1120 px) : pictogrammes seuls sauf la section ouverte ; nom en bulle (`title`) et pour les
-  lecteurs d'écran. Téléphone : barre du bas (Aujourd'hui, Semaine, Horaires, Livres, Tampons).
+  lecteurs d'écran. Téléphone : barre du bas (Aujourd'hui, Semaine, Équipe, Livres, Parcours).
 - Ne pas revenir aux pictogrammes seuls partout : le survol n'existe pas sur téléphone et le nom aide les enfants.

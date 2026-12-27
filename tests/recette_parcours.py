@@ -1,6 +1,7 @@
 import asyncio, json, datetime, sys, os
 from playwright.async_api import async_playwright
 from navigateur import CHROME
+from demo_fixe import demo_du
 KEYS=["accueil","jour","semaine","edt","livres","parcours","equipe","parents","parents-enfants","parents-retours","parents-actions","bilan","conseils","parametres","enfants"]
 # Missions ajoutées de la démo datées par rapport au jour du test (sinon elles vieillissent avec demo.json) :
 # x1 demain, x2 et x3 (le doublon d'exemple) après-demain. Le navigateur reçoit cette démo à la place de site/demo.json.
@@ -9,7 +10,7 @@ JOUR=os.environ.get("KOTSU_JOUR","")
 AUJ=datetime.date.fromisoformat(JOUR) if JOUR else datetime.date.today()
 DECALE={"x1":1,"x2":2,"x3":2}
 def demo_du_jour():
-  d=json.load(open("site/demo.json",encoding="utf-8"))
+  d=json.loads(demo_du(JOUR)) if JOUR else json.load(open("site/demo.json",encoding="utf-8"))
   for e in d.get("extras",[]):
     if e.get("id") in DECALE: e["due"]=(AUJ+datetime.timedelta(days=DECALE[e["id"]])).isoformat()
   return d

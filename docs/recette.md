@@ -7,7 +7,7 @@ sans toucher aux vraies coches. Compter 10 minutes.
 - [ ] L'adresse du site s'ouvre (pas de 404) et demande l'identifiant et le mot de passe sur un appareil neuf.
 - [ ] Une famille ne voit que ses enfants ; après déconnexion, une autre famille ne retrouve rien de la première.
 - [ ] L'appli installée s'ouvre sur l'accueil « Qui ouvre l'Académie ? » avec une carte par enfant.
-- [ ] Après un rechargement, la nouvelle version est bien affichée (numéro `?v=` à jour).
+- [ ] Après un rechargement, la nouvelle version est bien affichée (« Version x.y.z » en bas de page).
 
 ## Enfant
 - [ ] La carte d'élève a la bonne couleur de héros ; le tampon est visible.
@@ -17,12 +17,15 @@ sans toucher aux vraies coches. Compter 10 minutes.
 - [ ] Cocher un rond : la coche apparaît, le compteur bouge, un message apparaît tous les 3 cochés.
 - [ ] La coche apparaît sur un **autre appareil** en moins d'une minute.
 - [ ] Les pastilles « Relire les leçons » se cochent une à une.
+- [ ] Regarder un autre jour, puis toucher **Aujourd'hui** : on est au jour même. Toucher **Semaine** : la vue d'ensemble.
+- [ ] Parcours → **Changer ma couleur** : toute la page change, « Annuler » remet l'ancienne.
 - [ ] La bande des jours change de jour, ‹ › change de semaine ; Ma semaine n'a pas de liste de jours.
 - [ ] Bibliothèque : ajouter puis retirer un livre (ouvrir la ligne, « Retirer ce livre », puis « Oui, retirer ») ; Annuler referme le formulaire.
 - [ ] Carnet : écrire, fermer l'appli sans rien valider, rouvrir : le texte est là. Fiche : la retrouver depuis un livre lu.
 - [ ] Aucun horaire après 21h30, coucher au plus tard 22h00 ; rien après une activité sportive le soir.
 
 ## Parents
+- [ ] Enfants → modifier un sceau : on revient à sa ligne, confirmation visible en haut.
 - [ ] Une carte par enfant, chiffres cohérents avec l'écran de l'enfant.
 - [ ] Donner un tampon → visible sur la carte d'élève de l'enfant.
 - [ ] Mot du sensei → visible dans la journée de l'enfant.
@@ -49,5 +52,5 @@ sans toucher aux vraies coches. Compter 10 minutes.
 - [ ] Rien de coupé ni de superposé sur un petit téléphone (largeur 360 px), bandeau compris, dans Paramètres aussi.
 
 ## Recette automatique
-Avant une version importante : scripts de `tests/` (mise en page sur 4 largeurs, contrastes sur les 9 couleurs de héros, clavier, 85 parcours
-en mode démo, saisie gardée et suppressions, écrans secondaires, ajout et archivage d'un enfant, primaire). Voir `tests/README.md`.
+Avant une version importante : scripts de `tests/` (mise en page sur 4 largeurs, contrastes sur les 19 couleurs de héros, clavier, 85 parcours
+en mode démo, saisie gardée et suppressions, écrans secondaires, ajout et archivage d'un enfant, primaire, repères et couleurs). Voir `tests/README.md`.

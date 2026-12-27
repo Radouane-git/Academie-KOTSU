@@ -5,6 +5,25 @@ Numérotation : `MAJEUR.MINEUR.CORRECTIF` (ex. 0.2.1).
 - **mineur** (0.**2**.0) : une nouveauté (un réglage, un écran, une règle de planning) ;
 - **majeur** (**1**.0.0) : la version jugée stable après plusieurs semaines d'usage réel.
 
+## [0.40.0] – 2026-12-27
+
+**Savoir où l'on est, comment revenir, et choisir sa couleur.** Aucun bloc SQL.
+- **Ma couleur** : 10 nouvelles couleurs de héros (Cobalt, Cosmos, Orchidée, Grenat, Volcan, Bronze, Bambou, Glacier, Glycine, Néon), 19 en tout.
+  Chaque enfant choisit la sienne dans **Parcours → « Changer ma couleur »**, sous son prénom ; « Annuler » pendant 8 secondes. Deux enfants peuvent avoir la même.
+- **Aujourd'hui suit l'heure** : une mission du matin pas cochée reste à sa place (« Pas cochée ce matin ») ; la mission mise en avant est celle
+  du moment, « Prochaine mission » si elle est plus tard, « À rattraper » s'il ne reste qu'elle. Matin jusqu'à 12h, après-midi jusqu'à 17h, puis soir.
+- **L'onglet Aujourd'hui ouvre toujours le jour même** ; un autre jour affiche « Revenir à aujourd'hui ». Changer de semaine dans Ma semaine
+  ou dans Parents ne change plus ce jour.
+- **L'onglet Semaine ouvre toujours la vue d'ensemble** de la semaine en cours. « Horaires » s'appelle « Emploi du temps » et a son adresse.
+- **Un seul compte de missions partout**, celui des grades : « Relire les leçons » vaut une mission par matière. Les pourcentages passés ne changent pas.
+- **Parents** : après « Modifier », on revient à la ligne d'où l'on est parti ; la confirmation reste visible en haut de l'écran, avec
+  « Ajouter une autre » et « Voir la journée de… » pour une mission.
+- **Le « retour » du téléphone** retrouve l'endroit de la page qu'on avait quitté.
+- **Numéro de version** en bas de page (sauf dans l'atelier d'origami, qui n'a pas de bas de page).
+- **Corrigé** : boutons hors de l'écran après « C'est fait » ; colonne du jour en partie cachée dans l'emploi du temps ; une activité dans un
+  « Gymnase » n'est plus classée en sport.
+- Nouveau test : `tests/recette_reperes.py`. Contrastes vérifiés sur les 19 couleurs.
+
 ## [0.39.0] – 2026-12-26
 
 **L'Académie Kizuna devient l'Académie KOTSU.** Aucun bloc SQL.

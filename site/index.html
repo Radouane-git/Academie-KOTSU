@@ -1402,6 +1402,30 @@ button.ocell{cursor:pointer}
 .pri-ori .ofig{flex:none;width:92px;height:92px}
 .pri-ori h2,.pri-ori p{margin:0}
 @media print{.ori-bg{background:#fff}}
+/* ---- 0.40.0 : repères et couleurs ---- */
+.today-back{align-self:flex-start;display:inline-flex;align-items:center;min-height:44px;font-weight:700;color:var(--childfg,var(--child))}
+.st-late{color:#B83E25}
+@media (max-width:900px){.st-t.acc{letter-spacing:.03em}.path .step.late{padding-bottom:4px}}
+.step.late .st-l{display:block;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.focus{overflow:hidden}
+.focus>header,.focus>footer{flex:none}
+.focus>.fbody{flex:1 1 auto;min-height:0;overflow:auto}
+.focus>footer{max-height:75%;overflow:auto}
+.focus .rr small{font-size:.75rem;overflow-wrap:anywhere}
+.ver{font-size:var(--fs-s);color:var(--muted);white-space:nowrap}
+.foot{flex-wrap:wrap}
+.okbar{position:fixed;left:50%;transform:translateX(-50%);top:calc(8px + env(safe-area-inset-top));z-index:9;display:grid;grid-template-columns:minmax(0,1fr) 44px;align-items:center;gap:0 var(--sp-2);width:min(560px,calc(100% - 24px));background:var(--ink);color:#fff;border-radius:var(--r-m);padding:var(--sp-1) var(--sp-1) var(--sp-1) var(--sp-4);box-shadow:0 12px 32px -12px rgba(13,59,69,.6)}
+.okbar p{margin:0;padding:var(--sp-2) 0;font-weight:700}
+.okbar .ok-x{width:44px;min-height:44px;border:0;background:none;color:#fff;font-size:1.5rem;line-height:1;cursor:pointer;align-self:start}
+.okbar .ok-acts{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:var(--sp-2);padding:0 var(--sp-3) var(--sp-2) 0}
+.okbar .btn.sec{min-height:44px;background:#fff;color:var(--ink);border-color:#fff}
+.okbar button:focus-visible{outline:3px solid #FFE58A;outline-offset:2px}
+.lo.seen{outline:3px solid var(--ink);outline-offset:2px;border-radius:var(--r-s)}
+.col-btn{display:flex;width:max-content;align-items:center;min-height:44px;color:inherit;font-weight:700}
+.mycol .sst{margin:var(--sp-2) 0 var(--sp-3)}
+@media (max-width:430px){.sws{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media (min-width:700px){.sws{grid-template-columns:repeat(7,minmax(0,1fr))}}
+@media print{.okbar,.ver{display:none!important}}
 </style>
 </head>
 <body>
@@ -1409,6 +1433,6 @@ button.ocell{cursor:pointer}
 <script src="config.js?v=0.37.0"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js?sri=1" integrity="sha384-GFr3yTh5lJznCbZfpTtXnwboFsxqtTQoeTZCRHhE0579KrRmlCzen5AA8ohaB5ug" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 <script src="origami.js?v=0.36.0"></script>
-<script src="app.js?v=0.39.0"></script>
+<script src="app.js?v=0.40.0"></script>
 </body>
 </html>
