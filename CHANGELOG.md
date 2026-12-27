@@ -5,6 +5,16 @@ Numérotation : `MAJEUR.MINEUR.CORRECTIF` (ex. 0.2.1).
 - **mineur** (0.**2**.0) : une nouveauté (un réglage, un écran, une règle de planning) ;
 - **majeur** (**1**.0.0) : la version jugée stable après plusieurs semaines d'usage réel.
 
+## [0.44.0] – 2026-12-27
+
+**Une présentation à la première connexion.** Aucun bloc SQL. Rien ne change pour une famille déjà installée.
+- Une famille qui vient de créer son identifiant voit cinq écrans à faire défiler, en une minute : l'Académie, le chemin du soir, les missions qui se
+  rangent, les efforts (origami, grades), le suivi des parents. Le dernier bouton ouvre l'ajout du premier enfant.
+- « Passer » à tout moment ; « Revoir la présentation » sur l'écran d'accueil d'une famille neuve. Doigt, boutons, flèches du clavier et lecteurs d'écran ;
+  animations coupées si l'appareil le demande.
+- Pour l'essayer : `?demo&neuve`.
+- Tests : `tests/recette_presentation.py` (nouveau).
+
 ## [0.43.0] – 2026-12-27
 
 **Les retours privés des professeurs ne quittent plus la base sans le code parent.** Un bloc SQL à lancer : « v0.43.0 », en fin de `supabase/schema.sql`,
