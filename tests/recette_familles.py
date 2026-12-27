@@ -113,6 +113,8 @@ async def site():
         ok("Création : identifiant pris, une lettre proposée et déjà remplie, code pas consommé", len(await pg.input_value("#fid")) == 12 and (await pg.input_value("#fid")).startswith("famille-un-") and await pg.input_value("#fid") in await pg.inner_text(".msg.err") and await pg.input_value("#np") == "motdepasse-deux" and sql("select count(*) from invitations where used_at is not null") == "0", await txt())
         await creer(code, "Dupré Éloi 69003", "motdepasse-deux")
         ok("Création : compte dupre-eloi-69003", sql("select count(*) from auth.users where email='dupre-eloi-69003@famille.com'") == "1", await txt())
+        await pg.click("#pz-skip")   # 0.44 : la présentation d'abord (recette_presentation.py)
+        await att(300)
         t = await txt()
         ok("Famille 2 : accueil d'une famille neuve", "Ajouter mon premier enfant" in t, t[:200])
         ok("Famille 2 : aucun prénom de la famille 1", not any(x in t for x in ("Léo", "Inès", "Sarah")), t)

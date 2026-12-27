@@ -630,7 +630,7 @@ function famTaken(d){var id=d.id,b=FALT.last===id?FALT.base:id,u=FALT.base===b?F
 function famIn(id){lsSet(FKEY,id);sb.rpc("current_family").then(function(q){if(!q.error&&q.data)famOwn(q.data);loadAll();});}
 /* Ce que l'appareil garde (copie hors ligne, coches en attente, brouillons, code parent) appartient à une famille.
    Quand une autre famille se connecte ici, on le met de côté à son nom, et on ressort ce qui était à elle. */
-var OWN="kotsu-chez",OWN_RE=/^kotsu-(snap$|queue$|unlock$|cle$|view$|brouillons$|meteo$|lecture-|msg-lu-|retours-lus-)/;
+var OWN="kotsu-chez",OWN_RE=/^kotsu-(intro$|snap$|queue$|unlock$|cle$|view$|brouillons$|meteo$|lecture-|msg-lu-|retours-lus-)/;
 function lsKeys(){var o=[];try{for(var i=0;i<localStorage.length;i++)o.push(localStorage.key(i));}catch(e){}return o;}
 function famMove(re,from,to){lsKeys().forEach(function(k){if(k.indexOf(from)!==0||!re.test(k.slice(from.length)))return;var v=lsGet(k),n=to+k.slice(from.length);lsSet(n,v);if(lsGet(n)===v)lsDel(k);});}
 function famOwn(uid){var o=lsGet(OWN);if(o===uid)return;
@@ -641,8 +641,45 @@ function famOut(){lsDel(SNAP);lsDel(BRK);cleOut();ssSet("planning-day",null);}
 function noFamily(){root.innerHTML='<div class="login"><div class="card login-card"><h2>Ce compte n’a pas encore de famille</h2><p>La personne qui gère l’Académie doit terminer sa création.</p><button class="btn" type="button" data-act="logout">Se déconnecter</button></div></div>';}
 /* Famille qui vient d'arriver : aucun enfant, aucun réglage */
 function demoVide(){S.fam={children:[]};S.vide=true;S.plans=[];S.done={};S.sync=null;S.demoVide=true;start();}
+/* ---- 0.44.0 : la présentation, cinq écrans à faire défiler, une seule fois, avant le premier enfant (maquette validée le 26/12) ----
+   Rien n'y parle d'EcoleDirecte : tout doit rester vrai pour une famille qui saisit tout à la main. En démo, elle revient à chaque fois. */
+var INTRO="kotsu-intro",IT=0;
+function introDue(){return !S.introVu&&(DEMO||!lsGet(INTRO));}
+function introFin(){clearInterval(IT);S.introVu=true;if(!DEMO)lsSet(INTRO,"1");}
+function introHtml(){
+ var pi=function(n){return '<svg class="pz-pi" viewBox="0 0 48 48" aria-hidden="true">'+PICTOS[n]+'</svg>';},
+  fl=function(n,i,st){return '<div class="pz-fl pz-a pz-pop" style="--i:'+i+';'+st+'">'+pi(n)+'</div>';},
+  ro=function(n,t,x,i){return '<div class="pz-ro">'+pi(n)+'<span>'+t+'<small>'+x+'</small></span><i class="pz-ck">'+(i?'<b class="pz-a pz-pop" style="--i:'+i+'">✓</b>':'')+'</i></div>';},
+  jo=function(d,n,plus){return '<div'+(plus?' class="on"':'')+'>'+d+new Array(n+1).join("<i></i>")+(plus||"")+'</div>';},
+  l=[["#0D3B45",'<div class="pz-lg"><div class="pz-a pz-pop">'+logo(132)+'</div><div class="pz-nm pz-a pz-up" style="--i:.25">ACADÉMIE<b>KOTSU</b></div></div>'+fl("Devoir",.5,"left:8%;top:14%;rotate:-9deg")+fl("Lecture",.65,"right:8%;top:18%;rotate:8deg")+fl("Sac",.8,"left:9%;bottom:4%;rotate:7deg")+fl("Apprendre",.95,"right:9%;bottom:4%;rotate:-7deg"),
+    "Bienvenue à l’Académie","Les devoirs, les révisions et le sac du lendemain, rangés soir après soir. La visite prend une minute."],
+   ["#0E5E6F",'<div class="pz-card pz-pa pz-a pz-up"><b class="pz-t">Ce soir</b>'+ro("Devoir","Maths","17 h 30, exercices 4 et 5",.7)+ro("Apprendre","Poésie","18 h, apprendre la 1re strophe",1.4)+ro("Lecture","Lecture","18 h 20, chapitre 3")+ro("Sac","Mon sac","20 h, pour demain")+'</div>',
+    "Chaque soir, un chemin tout tracé","Votre enfant voit quoi faire, et dans quel ordre. Il touche le rond quand c’est fini."],
+   ["#5B3FA8",'<div class="pz-col"><div class="pz-card pz-ty pz-a pz-up"><small>Nouvelle mission</small><b>Jeudi : Français, lire le chapitre 3</b></div><div class="pz-ar pz-a pz-up" style="--i:.5">↓</div><div class="pz-card pz-wk pz-a pz-up" style="--i:.2">'+jo("Lun",2)+jo("Mar",1)+jo("Mer",2)+jo("Jeu",1,'<em class="pz-a pz-pop" style="--i:1">Lire</em>')+jo("Ven",1)+'</div></div>',
+    "Vous ajoutez, ça se range","Une seule mission, ou toute une liste collée d’un coup. Chacune arrive le jour que vous avez choisi."],
+   ["#14806D",'<div class="pz-col pz-fx"><div class="pz-card pz-fo pz-a pz-up"><span id="pz-fox"></span><div><b class="pz-t">Au primaire</b><span id="pz-fn">Pliage terminé !</span></div></div><div class="pz-card pz-gr pz-a pz-up" style="--i:.3"><div class="pz-sh">2</div><div><b class="pz-t">Collège, lycée</b>Prochain grade<div class="pz-br"><i></i></div></div></div></div>',
+    "Les efforts se voient","Au primaire, chaque mission avance un origami. Ensuite, les semaines tenues font monter en grade."],
+   ["#3A4250",'<div class="pz-card pz-pr pz-a pz-up"><b class="pz-t">La semaine de Léo</b>12 missions sur 14<div class="pz-bs"><i style="height:100%"></i><i style="height:100%"></i><i style="height:55%"></i><i style="height:100%"></i><i style="height:80%"></i></div><div class="pz-dy"><span>Lun</span><span>Mar</span><span>Mer</span><span>Jeu</span><span>Ven</span></div><div class="pz-al"><b>À vérifier :</b> trois missions difficiles en maths.</div><div class="pz-st pz-a">絆</div></div>',
+    "Vous suivez, sans être sur son dos","L’espace Parents montre ce qui est fait et ce qui coince. Et un sceau dit bravo."]];
+ return oriDefs()+'<div class="pz" id="intro"><div class="pz-box"><div class="pz-car" id="pz-car" role="group" aria-label="Présentation de l’Académie, cinq écrans">'+l.map(function(x,i){return '<section class="pz-s'+(i?'':' on')+'" style="--c:'+x[0]+'"'+(i?' inert':'')+'><div class="pz-sc" aria-hidden="true">'+x[1]+'</div><div class="pz-tx"><h2>'+x[2]+'</h2><p>'+x[3]+'</p></div></section>';}).join("")+'</div>'
+  +'<button class="pz-skip" type="button" id="pz-skip">Passer</button><div class="pz-ft"><div class="pz-dots" id="pz-dots" aria-hidden="true">'+l.map(function(x,i){return '<i'+(i?'':' class="on"')+'></i>';}).join("")+'</div><p class="sr-only" id="pz-say" role="status"></p><button class="pz-go" type="button" id="pz-go">Suivant</button></div></div></div>';}
+function introBind(){
+ var $=function(i){return document.getElementById(i);},car=$("pz-car"),L=[].slice.call(car.children),n=0,calm=false;try{calm=window.matchMedia("(prefers-reduced-motion:reduce)").matches;}catch(e){}
+ var pli=function(){clearInterval(IT);var m=(ORI.m.renard||[]).length-1,k=calm?m:0,d=function(){var f=$("pz-fox");if(!f){clearInterval(IT);return;}f.innerHTML=oriFig({m:"renard",p:"Corail"},k);$("pz-fn").textContent=k<m?"Encore "+(m-k)+(m-k>1?" plis !":" pli !"):"Pliage terminé !";};
+   d();if(!calm)IT=setInterval(function(){if(k>=m){clearInterval(IT);return;}k++;d();},650);},
+  show=function(i){n=i;L.forEach(function(s,j){s.classList.toggle("on",j===i);s.inert=j!==i;});[].forEach.call($("pz-dots").children,function(d,j){d.classList.toggle("on",j===i);});
+   $("pz-go").textContent=i===L.length-1?"Ajouter mon premier enfant":"Suivant";var sk=$("pz-skip");if(i===L.length-1&&document.activeElement===sk)$("pz-go").focus({preventScroll:true});sk.hidden=i===L.length-1;
+   $("pz-say").textContent="Écran "+(i+1)+" sur "+L.length+" : "+L[i].querySelector("h2").textContent+". "+L[i].querySelector("p").textContent;if(i===3)pli();},
+  to=function(i,vite){car.scrollTo({left:i*car.clientWidth,behavior:vite||calm?"auto":"smooth"});if(vite||calm)show(i);};
+ var fin=function(h){introFin();if(h){location.hash=h;}else{render();window.scrollTo(0,0);var b=document.querySelector(".kadd");if(b)b.focus({preventScroll:true});}};
+ car.addEventListener("scroll",function(){var i=Math.round(car.scrollLeft/car.clientWidth);if(i!==n&&L[i])show(i);});
+ $("pz-go").addEventListener("click",function(){if(n<L.length-1)to(n+1);else fin(kPath("ajout"));});
+ $("pz-skip").addEventListener("click",function(){fin();});
+ $("intro").addEventListener("keydown",function(e){if(e.key==="ArrowRight"&&n<L.length-1){e.preventDefault();to(n+1);}else if(e.key==="ArrowLeft"&&n){e.preventDefault();to(n-1);}else if(e.key==="Escape")fin();});
+ if(window.ResizeObserver)new ResizeObserver(function(){if(car.isConnected)car.scrollTo({left:n*car.clientWidth,behavior:"auto"});}).observe(car);
+ $("pz-fox").innerHTML=oriFig({m:"renard",p:"Corail"},9);$("pz-go").focus({preventScroll:true});}
 function renderVide(){
- return '<section class="hero set-hero" style="background-color:#3A4250;color:#fff"><h1>Bienvenue à l’Académie</h1></section><section class="card"><h2>Commencez par votre enfant</h2><p>Son prénom, sa classe, ses soirées : trois étapes, environ deux minutes. Son espace est prêt juste après.</p>'+goBtn("btn kadd",kPath("ajout"),"Ajouter mon premier enfant")+'</section>'
+ return '<section class="hero set-hero" style="background-color:#3A4250;color:#fff"><h1>Bienvenue à l’Académie</h1></section><section class="card"><h2>Commencez par votre enfant</h2><p>Son prénom, sa classe, ses soirées : trois étapes, environ deux minutes. Son espace est prêt juste après.</p>'+goBtn("btn kadd",kPath("ajout"),"Ajouter mon premier enfant")+'<p class="pz-re"><button type="button" class="linkbtn" data-act="intro">Revoir la présentation</button></p></section>'
   +'<details class="pline" data-more="bk-imp"'+(S.imp||S.msg.import||(S.open&&S.open["bk-imp"])?" open":"")+'><summary><span class="al-t">Remettre une sauvegarde</span><span class="chev" aria-hidden="true">›</span></summary><div class="pl-body f">'+importHtml()+'</div></details>';}
 /* 0.35.1 : un jour de vacances, la synchro a essayé EcoleDirecte sans succès : le planning est à jour, mais pas les devoirs */
 function edFail(){var s=S.sync;return !!(s&&s.status==="ok"&&s.details&&s.details.ed_erreur);}
@@ -1346,6 +1383,7 @@ function render(){if(S.gone)return;
  var h='<div class="wrap'+(c?" kid":"")+(ori?" ori":"")+'" style="--child:'+t.bg+';--acc:'+t.acc+';--accfg:'+shieldFg(t)+';--childfg:'+childFg(t)+';--ctxt:'+t.txt+'">';
  h+=topbar(v);
  h+=offBar();
+ if(!allKids().length&&introDue()&&!(v==="parametres"&&/^(ajout|pret)$/.test(kRoute()[0]||""))){if(!document.getElementById("intro")){root.innerHTML=introHtml();introBind();}return;}   /* déjà à l'écran : on ne la redessine pas, elle repartirait du début */
  if(!allKids().length){root.innerHTML=h+(S.msg.global?'<p class="msg'+(S.msg.global.e?" err":"")+'" role="status">'+esc(S.msg.global.t)+'</p>':'')+'<div class="narrow settings">'+(v==="parametres"&&/^(ajout|pret)$/.test(kRoute()[0]||"")?kidsHtml():renderVide())+'</div>'+footer()+'</div>';bindForms();return;}
  if(S.msg.global)h+='<p class="msg'+(S.msg.global.e?" err":"")+'" role="status">'+esc(S.msg.global.t)+'</p>';
  if(ori)h+=renderOri(c,curSection());
@@ -2691,6 +2729,7 @@ root.addEventListener("click",function(e){
  if(t.hasAttribute("data-uncancel")){var uid=t.getAttribute("data-uncancel");var aftu=function(){S.cancels=S.cancels.filter(function(x){return String(x.id)!==uid;});render();};
   if(DEMO)aftu();else sb.from("cancellations").delete().eq("id",uid).then(function(r){if(!r.error)aftu();});return;}
  if(t.getAttribute("data-act")==="print"){S.printing=true;render();setTimeout(function(){window.print();S.printing=false;render();},50);return;}
+ if(t.getAttribute("data-act")==="intro"){S.introVu=false;if(!DEMO)lsDel(INTRO);render();window.scrollTo(0,0);return;}
  if(t.getAttribute("data-act")==="tour"){tourStart(tourKey());return;}
  if(t.getAttribute("data-act")==="wx-off"){WX.d=null;famSet("meteo",function(v){delete v.meteo;});reFocus("#wx-lat");return;}
  if(t.getAttribute("data-act")==="lock-now"){relock();location.hash="#accueil";return;}
@@ -2753,7 +2792,7 @@ window.addEventListener("hashchange",function(){POS[HK]=window.scrollY;var vu=hi
 document.addEventListener("toggle",function(e){var d=e.target;if(d&&d.getAttribute&&d.getAttribute("data-more")){S.open=S.open||{};S.open[d.getAttribute("data-more")]=d.open;if(d.open)pcSeen(d.getAttribute("data-more"));}},true);
 
 /* ------------------------------------------------------------ démarrage */
-if(DEMO){if(/[?&]connexion\b/.test(location.search))renderLogin();else loadAll();}
+if(DEMO){if(/[?&]connexion\b/.test(location.search))renderLogin();else if(/[?&]neuve\b/.test(location.search))demoVide();else loadAll();}   /* neuve : une famille qui vient d'arriver */
 else if(!window.supabase){if(!goOffline())renderError("La bibliothèque Supabase n’a pas pu se charger. Vérifiez la connexion internet.");}
 else{
  sb=window.supabase.createClient(CFG.SUPABASE_URL,CFG.SUPABASE_ANON_KEY,{auth:{persistSession:true,autoRefreshToken:true}});

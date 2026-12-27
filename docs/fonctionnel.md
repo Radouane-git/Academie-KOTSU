@@ -426,6 +426,12 @@ Ombre, Brasier, Émeraude, Éclair. Détails dans [charte-graphique.md](charte-g
   « Remettre » le fait revenir. Il reste toujours au moins un enfant.
 - Les activités et le sport d'un nouvel enfant se règlent encore dans « Réglages (avancé) ».
 
+## 7 quater. Première connexion (0.44)
+
+Une famille sans enfant voit d'abord une présentation de cinq écrans (une minute), une seule fois par appareil : bienvenue, le chemin du soir, les
+missions qui se rangent, les efforts, le suivi des parents. « Passer » mène à l'accueil « Commencez par votre enfant », où « Revoir la présentation » la
+relance ; le dernier bouton ouvre l'étape 1 de l'ajout. Aucune mention d'EcoleDirecte : elle doit rester vraie en saisie manuelle. Essai : `?demo&neuve`.
+
 ## 8. Hors périmètre (pour l'instant)
 
 Écouter la consigne (primaire), choisir Pronote comme source, notes de l'ENT, bilan du dimanche :
