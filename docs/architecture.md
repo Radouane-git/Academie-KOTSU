@@ -34,15 +34,17 @@ Principes :
 ### 2.1 Site (`site/`)
 | Fichier | Rôle |
 |---|---|
-| `index.html` | page unique : styles, polices (Google Fonts), chargement des scripts avec `?v=<version>` pour vider le cache |
+| `index.html` | page unique : styles, chargement des polices et des scripts avec `?v=<version>` pour vider le cache |
 | `origami.js` | dessins des 20 pliages et de leurs étapes (0.36), écrits par `scripts/origami.py` : ne pas modifier à la main |
 | `app.js` | toute l'application (rendu, navigation par `#adresse`, formulaires, temps réel) |
 | `config.js` | adresse Supabase, clé **publique** (`sb_publishable_…`), domaine des comptes (`FAMILY_DOMAIN`) |
 | `manifest.webmanifest`, `icons/` | installation comme une appli |
+| `fonts/` | les trois polices, allégées par `scripts/polices.py`, et leurs licences (SIL OFL 1.1) (0.41) |
+| `lib/` | `supabase-js` 2.45.4 (fichier UMD d'origine) et sa licence (MIT) (0.41) |
 | `demo.json` | données fictives du mode démo (`?demo`), générées par `scripts/demo_data.py` ; clé `primaire` montrée avec `?demo&primaire` |
 | `preview/` | préversions à valider ; renvoie vers l'accueil quand il n'y en a pas |
 
-- Bibliothèque : `supabase-js` (UMD depuis jsDelivr). Aucun outil de build.
+- Bibliothèque : `supabase-js` (UMD), servie par le site (`lib/`, 0.41). Aucun outil de build. Seuls services appelés par l'appli : Supabase et, si la météo est réglée, Open-Meteo.
 - Connexion (0.37) : l'identifiant tapé devient l'adresse du compte (`identifiant@FAMILY_DOMAIN`, voir `famMail`) ; `signInWithPassword` ;
   session gardée dans le navigateur. Création de compte : `signUp` avec le code d'invitation, vérifié par la base.
 - Stockage de l'appareil (0.37) : `kotsu-chez` = la famille à qui appartiennent la copie hors ligne, les coches en attente, les
@@ -63,7 +65,10 @@ Principes :
   Depuis la 0.33.0 : saisie du carnet et de la fiche pas encore envoyée dans `kotsu-lecture-<id>` (avec la dernière version
   connue de la base, pour réunir les deux ; chaque note du carnet porte un repère `k`), et brouillons des formulaires dans
   `kotsu-brouillons` (14 jours, effacés à la déconnexion).
-- **Sauvegarde (0.17)** : fichier `kotsu-sauvegarde-<date>.json` = `{format, version, at, settings, plans, checks,
+- **Sauvegarde protégée (0.41)** : fichier `kotsu-sauvegarde-<date>.json` = `{format, version: 2, at, protege: {methode, cle, tours, sel, iv}, data}`.
+  `data` (base64) est le contenu ci-dessous chiffré en AES-256-GCM (étiquette de 16 octets à la fin) ; clé = PBKDF2-SHA256 du mot de passe
+  (UTF-8, forme NFC, sans espaces autour), `sel` et `iv` en base64, 600 000 tours. De quoi rouvrir un fichier même sans l'appli.
+- **Contenu d'une sauvegarde (0.17 ; fichier entier avant la 0.41)** : `{format, version, at, settings, plans, checks,
   tables:{checks, extras, ideas, stamps, sensei_messages, books, cancellations, teacher_notes, tips}}` ; l'import
   accepte ce format et l'ancien format d'historique.
 
@@ -201,10 +206,12 @@ Primaire : `min` (durée en minutes) sur les missions. Marqueurs : `x` (mission 
 - La synchro dépend du PC de la maison (allumé au moins une fois par jour ; la tâche est rattrapée au démarrage).
 - Supabase gratuit met en pause un projet inactif 7 jours : la synchro quotidienne l'en empêche.
 - Hors ligne (0.17) : lecture des données de la dernière ouverture (copie `kotsu-snap` dans le navigateur) et coches mises en file (`kotsu-queue`) ; les formulaires demandent le réseau.
-- Bibliothèque Supabase (0.27.1) : chargée depuis jsDelivr avec une empreinte `integrity` (SHA-384) et
+- Bibliothèque Supabase : servie par le site (`lib/`, 0.41) avec une empreinte `integrity` (SHA-384) et
   `crossorigin="anonymous"`. Changer de version de Supabase = recalculer l'empreinte
-  (`curl -s <adresse> | openssl dgst -sha384 -binary | openssl base64 -A`), sinon le script est refusé et l'appli
-  ne démarre plus. Le service worker ne sert jamais une copie opaque à cette demande.
+  (`openssl dgst -sha384 -binary <fichier> | openssl base64 -A`), **donner un nouveau nom au fichier** (`lib/` et `fonts/` sont lus dans la
+  copie de l'appareil d'abord) et le changer aussi dans `sw.js` ; sinon le script est refusé et l'appli ne démarre plus.
+- Polices (0.41) : un kanji absent du fichier allégé s'affiche dans une autre police ; `tests/recette_protections.py` le signale, relancer alors `scripts/polices.py`.
+- Journal (0.41) : `masquer()` dans `sync.py` retire identifiants, clé secrète et dossier du PC du message **et** des détails, avant tout raccourci.
 
 ## 5. Évolution prévue
 

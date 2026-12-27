@@ -25,7 +25,7 @@ async def main():
         pg.on("pageerror", lambda e: errs.append(str(e)))
         await pg.add_init_script(FAKE)
         await pg.route("**/config.js*", lambda r: r.fulfill(body="window.PLANNING_CONFIG={SUPABASE_URL:'https://x',SUPABASE_ANON_KEY:'x',SUPABASE_KEY:'x'};", content_type="application/javascript"))
-        await pg.route("**/cdn.jsdelivr.net/**", lambda r: r.abort())
+        await pg.route("**/lib/supabase*", lambda r: r.abort())
         await pg.route("**/fonts.g*", lambda r: r.abort())
         async def app(r):
             s=(SITE/"app.js").read_text(encoding="utf-8"); i=s.rfind("})();")

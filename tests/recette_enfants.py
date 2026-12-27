@@ -112,7 +112,7 @@ async def base(b):
     assert faux != FAKE
     ctx, pg, go, errs = await page(b, "2026-12-15", extra=[faux])
     await pg.route("**/config.js*", lambda r: r.fulfill(body="window.PLANNING_CONFIG={SUPABASE_URL:'https://x',SUPABASE_ANON_KEY:'x'};", content_type="application/javascript"))
-    await pg.route("**/cdn.jsdelivr.net/**", lambda r: r.abort()); await pg.route("**/fonts.g*", lambda r: r.abort())
+    await pg.route("**/lib/supabase*", lambda r: r.abort())
     await pg.goto(RACINE + "#parametres/enfants/ajout"); await pg.wait_for_timeout(1500)
     fam = lambda: pg.evaluate("__db.settings.find(x=>x.key==='famille').value")
     async def remplir(n):

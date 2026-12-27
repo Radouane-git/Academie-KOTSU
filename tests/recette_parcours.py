@@ -199,7 +199,7 @@ async def run():
     ok("Saisie rapide : aperçu reconnaît 3 missions", rows==3, rows)
     # 0.26.2 : exemple en filigrane et matière « M. X. - Français » gardée entière
     ph=await pg.get_attribute("#bulk-text","placeholder") or ""
-    ok("Saisie rapide : exemple en filigrane avec « M. X. - Français »", "M. X. - Français : Recopier" in ph)
+    ok("Saisie rapide : exemple en filigrane avec « Mme S. - Français »", "Mme S. - Français : Recopier" in ph)
     await pg.fill("#bulk-text","Léo\n* lundi 30/11; M. X. - Français : Recopier le verbe n°24 : acheter\n* mardi 01/12; M. X. - Maths : Exercices 3 et 4 page 52")
     await pg.locator("#bulk button[type=submit]").click(); await pg.wait_for_timeout(500)
     cells=[await pg.locator("#bulk tbody tr td:nth-child(4)").nth(i).inner_text() for i in range(await pg.locator("#bulk tbody tr").count())]

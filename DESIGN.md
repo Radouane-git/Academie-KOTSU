@@ -86,6 +86,7 @@ Interligne 1,5. Majuscules espacées pour de courtes étiquettes seulement.
 - **Fenêtre d'une mission** : le bas (boutons) est toujours visible, seul le milieu défile.
 - 19 pastilles de couleur : 4 par ligne sur téléphone, 7 sur ordinateur, le nom toujours écrit.
 - Un reste non fait se dit sans reproche : « Pas cochée ce matin », « À rattraper ».
+- **Consigne sous un champ libre** (`consigne()`, 0.41) : une ligne grise de 14 px juste sous le champ, une seule par formulaire, toujours visible (pas dans l'exemple en filigrane, qui disparaît quand on écrit).
 
 ## Écrans secondaires (0.34.0)
 

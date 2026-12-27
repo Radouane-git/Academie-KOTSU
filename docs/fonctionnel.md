@@ -382,6 +382,13 @@ les jours à venir sont recalculés à chaque synchronisation.
 Chaque profil choisit sa couleur dans Paramètres : Lagon, Sakura, Améthyste, Jade, Graphite (parents par défaut),
 Ombre, Brasier, Émeraude, Éclair. Détails dans [charte-graphique.md](charte-graphique.md).
 
+## 7 ante. Consignes sous les champs libres (0.41)
+
+- Parents (mission, liste, retour de professeur, conseil, sceau, message du mentor, idée) : pas d'information de santé, pas de nom d'un autre
+  élève (« un camarade ») ; là où un professeur est cité, « Mme S. - Français » suffit (une suggestion : le nom complet n'est pas interdit).
+- Enfants (proposer une mission, une liste, une idée) : pas de nom d'un autre élève ; un souci de santé se dit directement aux parents.
+- C'est un rappel, rien n'est bloqué. Le texte vient d'une seule fonction, `consigne()`.
+
 ## 7 bis. Paramètres (0.34)
 
 - Chaque rubrique s'ouvre en plein écran (« ← Paramètres » ou « retour » du téléphone pour revenir).
@@ -389,7 +396,8 @@ Ombre, Brasier, Émeraude, Éclair. Détails dans [charte-graphique.md](charte-g
   un changement fait sur un autre appareil n'est pas écrasé. Sans réseau, rien n'est changé et c'est dit.
   Le code parent, la remise d'une sauvegarde et les réglages avancés demandent un bouton.
 - **Sauvegarde** : date de la dernière affichée ; rappel d'une ligne dans Parents → Semaine au-delà de 3 mois.
-  Remettre un fichier : résumé, puis « Ne rien changer » ou « Oui, remettre ». Le code parent n'est jamais repris du fichier.
+  Le fichier est protégé par un mot de passe choisi à ce moment-là (0.41 ; 12 caractères au moins, tapé deux fois), jamais gardé par l'appli.
+  Remettre un fichier : mot de passe (sauf ancienne sauvegarde), résumé, puis « Ne rien changer » ou « Oui, remettre ». Le code parent n'est jamais repris du fichier.
 
 ## 7 ter. Enfants (0.35)
 

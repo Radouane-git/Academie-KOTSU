@@ -103,10 +103,10 @@ async def base(b):
     assert faux != FAKE
     ctx, pg, go, errs = await page(b, "2026-12-15", [faux]); T = lambda s: pg.inner_text(s)
     await pg.route("**/config.js*", lambda r: r.fulfill(body="window.PLANNING_CONFIG={SUPABASE_URL:'https://x',SUPABASE_ANON_KEY:'x'};", content_type="application/javascript"))
-    await pg.route("**/cdn.jsdelivr.net/**", lambda r: r.abort()); await pg.route("**/fonts.g*", lambda r: r.abort())
+    await pg.route("**/lib/supabase*", lambda r: r.abort())
     async def app(r):
         s = (SITE / "app.js").read_text(encoding="utf-8"); i = s.rfind("})();")
-        await r.fulfill(body=s[:i] + "Object.assign(window,{S,render});" + s[i:], content_type="application/javascript")
+        await r.fulfill(body=s[:i] + "Object.assign(window,{S,render,bkOpen});" + s[i:], content_type="application/javascript")
     await pg.route("**/app.js*", app)
     await pg.goto(RACINE + "index.html#parametres/couleurs"); await pg.wait_for_timeout(900)
     fam = "__db.settings.find(x=>x.key==='famille').value"
@@ -120,10 +120,20 @@ async def base(b):
     await pg.evaluate("__net=true"); await pg.locator("[data-th='leo|Éclair']").click(); await pg.wait_for_timeout(300); ok("Base : réseau revenu, ça repart", await pg.evaluate(fam + ".children[0].theme") == "Éclair")
     # sauvegarde
     await go("parametres/sauvegarde")
-    async with pg.expect_download() as d: await pg.locator("[data-act=backup]").click()
+    await pg.fill("#bk-pw", "trois mots au hasard"); await pg.fill("#bk-pw2", "trois mots au hasard")
+    async with pg.expect_download() as d: await pg.locator("#bk-go").click()
     fich = pathlib.Path(tempfile.gettempdir()) / "kotsu-recette-sauvegarde.json"; await (await d.value).save_as(fich); await pg.wait_for_timeout(300)
     ok("Sauvegarde : la date est notée dans les réglages", (await pg.evaluate("(__db.settings.find(x=>x.key==='derniere_sauvegarde')||{value:{}}).value.at||''")).startswith("2026-12-15") and "15 décembre 2026" in await T(".settings"))
-    ok("Sauvegarde : une sauvegarde complète", json.loads(fich.read_text())["settings"]["famille"]["zone_vacances"] == "B")
+    brut = fich.read_text(); clair = await pg.evaluate("f=>bkOpen(f,'trois mots au hasard')", json.loads(brut))
+    ok("Sauvegarde : complète une fois ouverte, illisible sans mot de passe (0.41)", clair["settings"]["famille"]["zone_vacances"] == "B" and not any(x in brut for x in ["famille", "children", "zone_vacances"]))
+    # la même, remise avec un mot de passe faux puis juste
+    await pg.evaluate(fam.replace(".value", "") + ".value.zone_vacances='C'"); await pg.locator("[data-more='bk-imp']>summary").click(); await pg.set_input_files("#imp-file", str(fich)); await pg.wait_for_timeout(300)
+    await pg.fill("#imp-pw", "mauvais mot de passe"); await pg.keyboard.press("Enter"); await pg.wait_for_timeout(2500)
+    ok("Remettre : mot de passe faux, rien n'est changé", "Mot de passe faux" in await T(".settings") and await pg.evaluate(fam + ".zone_vacances") == "C")
+    await pg.fill("#imp-pw", "trois mots au hasard"); await pg.keyboard.press("Enter"); await pg.wait_for_timeout(2500)
+    ok("Remettre : mot de passe juste, le résumé s'affiche", "les réglages de la famille" in await T(".impsum"))
+    await pg.locator("[data-imp=yes]").click(); await pg.wait_for_timeout(900); ok("Remettre : sauvegarde protégée remise", await pg.evaluate(fam + ".zone_vacances") == "B")
+    await go("accueil"); await go("parametres/sauvegarde")
     d = {"format": "kizuna-sauvegarde", "version": 1, "at": "2026-11-25T18:00:00Z", "settings": {"famille": {**f, "zone_vacances": "A"}, "parent_lock": {"h": "vieux", "s": "x"}, "derniere_sauvegarde": {"at": "2026-01-01"}}, "plans": [], "checks": {"a": 1, "b": 1}, "tables": {"extras": [{"id": "e1", "child": "leo", "due": "2026-12-20", "text": "x", "kind": "dev"}]}}
     fich.write_text(json.dumps(d)); avant = await pg.evaluate("JSON.stringify(__db)")
     await pg.locator("[data-more='bk-imp']>summary").click(); await pg.set_input_files("#imp-file", str(fich)); await pg.wait_for_timeout(300); t = await T(".impsum")

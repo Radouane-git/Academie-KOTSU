@@ -5,6 +5,19 @@ Numérotation : `MAJEUR.MINEUR.CORRECTIF` (ex. 0.2.1).
 - **mineur** (0.**2**.0) : une nouveauté (un réglage, un écran, une règle de planning) ;
 - **majeur** (**1**.0.0) : la version jugée stable après plusieurs semaines d'usage réel.
 
+## [0.41.0] – 2026-12-27
+
+**Mieux protéger les données de la famille.** Aucun bloc SQL.
+- **Plus rien n'est demandé à Google ni à jsDelivr** : les trois polices et la bibliothèque Supabase sont servies par le site lui-même.
+  Même aspect ; l'appli garde ses vraies polices hors ligne dès la première ouverture. Licences jointes (`site/fonts/`, `site/lib/`).
+- **La sauvegarde est protégée par un mot de passe** (12 caractères au moins), demandé au moment de la télécharger et de la remettre.
+  Il n'est ni enregistré ni envoyé : perdu, le fichier ne peut plus être ouvert. Les anciennes sauvegardes se remettent toujours.
+- **Consignes sous les champs libres** : pas d'information de santé, pas de nom d'un autre élève, « Mme S. - Français » pour un professeur.
+  Les enfants ont leur version : un souci de santé, on en parle directement à ses parents.
+- **Journal de la synchro** : l'identifiant et le mot de passe EcoleDirecte, la clé secrète et le nom du dossier du PC sont masqués partout,
+  y compris dans les détails techniques d'une erreur.
+- Technique : un bouton inconnu ne peut plus déconnecter par erreur. Nouveaux tests : `tests/recette_protections.py`, `tests/simulation_journal.py`.
+
 ## [0.40.0] – 2026-12-27
 
 **Savoir où l'on est, comment revenir, et choisir sa couleur.** Aucun bloc SQL.

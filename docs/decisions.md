@@ -51,3 +51,5 @@ Une ligne par décision importante : ce qui a été choisi et pourquoi. Les plus
 | 24/12/2026 | **Un seul compte de missions : celui des grades** (0.40) ; « Relire les leçons » vaut une mission par matière partout | choix du père : les pourcentages déjà affichés ne changent pas |
 | 24/12/2026 | **L'enfant choisit sa couleur**, 19 au choix, aucune réservée (0.40) | choix du père : le prénom reste toujours écrit à côté, la couleur ne sert pas à reconnaître seule |
 | 27/12/2026 | **La mission mise en avant suit l'heure** (matin, après-midi, soir) au lieu de la première non cochée (0.40) | une révision de 7h20 restait « à faire maintenant » le soir ; un devoir du soir, lui, n'est jamais sauté le soir même |
+| 27/12/2026 | **Polices et bibliothèque servies par le site** (0.41) | Google et jsDelivr recevaient l'adresse internet de chaque appareil, enfants compris |
+| 27/12/2026 | **Sauvegarde toujours protégée par un mot de passe**, sans option pour s'en passer (0.41) | le fichier contient toutes les données de la famille ; une option serait oubliée |

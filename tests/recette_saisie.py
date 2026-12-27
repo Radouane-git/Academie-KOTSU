@@ -119,7 +119,7 @@ async def base(b):
     ctx = await b.new_context(viewport={"width": 390, "height": 844}, service_workers="block"); await ctx.add_init_script(INIT); await ctx.add_init_script(FAKE)
     pg = await ctx.new_page(); pg.set_default_timeout(6000); errs = []; pg.on("pageerror", lambda e: errs.append(str(e)))
     await pg.route("**/config.js*", lambda r: r.fulfill(body="window.PLANNING_CONFIG={SUPABASE_URL:'https://x',SUPABASE_ANON_KEY:'x'};", content_type="application/javascript"))
-    await pg.route("**/cdn.jsdelivr.net/**", lambda r: r.abort()); await pg.route("**/fonts.g*", lambda r: r.abort())
+    await pg.route("**/lib/supabase*", lambda r: r.abort())
     async def app(r):
         s = (SITE / "app.js").read_text(encoding="utf-8"); i = s.rfind("})();")
         await r.fulfill(body=s[:i] + "Object.assign(window,{S,rRetry,render});" + s[i:], content_type="application/javascript")

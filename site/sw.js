@@ -1,10 +1,12 @@
 /* Académie KOTSU : copie hors ligne de l'appli (0.17).
    - Pages, scripts et icônes du site : réseau d'abord, copie en cache si pas de réseau.
-   - Bibliothèque Supabase et polices : cache d'abord (adresses versionnées) ; la bibliothèque est vérifiée
-     par son empreinte (integrity), donc jamais servie depuis une copie opaque.
+   - Bibliothèque Supabase (lib/) et polices (fonts/), servies par le site depuis la 0.41 : cache d'abord, copiées dès
+     l'installation. Un fichier changé doit donc changer de nom (la bibliothèque porte son numéro de version).
    - Données Supabase : jamais mises en cache ici (l'appli garde sa propre copie). */
 var CACHE = "kotsu-v1";
-var CORE = ["./", "index.html", "manifest.webmanifest", "icons/kotsu-32.png", "icons/kotsu-180.png"];
+var CORE = ["./", "index.html", "manifest.webmanifest", "icons/kotsu-32.png", "icons/kotsu-180.png",
+  "lib/supabase-2.45.4.min.js", "fonts/atkinson-400.woff2", "fonts/atkinson-700.woff2", "fonts/atkinson-400i.woff2",
+  "fonts/unbounded.woff2", "fonts/dela-gothic-one.woff2"];
 
 self.addEventListener("install", function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) {
@@ -54,6 +56,8 @@ self.addEventListener("fetch", function (e) {
   if (req.method !== "GET") return;
   var u = new URL(req.url);
   if (/supabase\.co$/.test(u.hostname)) return;
+  if (u.origin === self.location.origin && /\/(fonts|lib)\//.test(u.pathname)) { e.respondWith(cacheFirst(req)); return; }
   if (u.origin === self.location.origin) { e.respondWith(networkFirst(req)); return; }
+  // Seulement pour une page d'avant la 0.41 encore gardée hors ligne sur l'appareil (à retirer plus tard).
   if (/cdn\.jsdelivr\.net|fonts\.googleapis\.com|fonts\.gstatic\.com/.test(u.hostname)) { e.respondWith(cacheFirst(req)); }
 });

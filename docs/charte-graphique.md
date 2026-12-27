@@ -49,7 +49,7 @@ Version « ombre bleue » (choisie le 26/12, dans l'appli depuis la 0.39 ; c'est
 | Logo, kanji des sceaux et des insignes | **Dela Gothic One** | 400 (police naturellement très grasse) |
 
 **Ces trois polices ne doivent pas être changées.** Atkinson Hyperlegible a été choisie pour la lisibilité
-(caractères bien distincts, zéro barré). Chargement : Google Fonts.
+(caractères bien distincts, zéro barré). Chargement : fichiers du site (`site/fonts/`, 0.41), plus de demande à Google Fonts.
 
 ## 5. Couleurs
 

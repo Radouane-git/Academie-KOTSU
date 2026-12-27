@@ -14,10 +14,19 @@
 <meta name="apple-mobile-web-app-title" content="KOTSU">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <title>Académie KOTSU</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;600;800;900&family=Dela+Gothic+One&family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+<link rel="preload" as="font" type="font/woff2" href="fonts/atkinson-400.woff2" crossorigin>
+<link rel="preload" as="font" type="font/woff2" href="fonts/unbounded.woff2" crossorigin>
 <style>
+/* Polices servies par le site (0.41.0), aucune demande à Google. Fichiers : scripts/polices.py, licences dans fonts/.
+   Unbounded est variable : une déclaration par graisse utilisée, comme avant, pour garder exactement le même dessin. */
+@font-face{font-family:"Atkinson Hyperlegible";font-style:normal;font-weight:400;font-display:swap;src:url("fonts/atkinson-400.woff2") format("woff2")}
+@font-face{font-family:"Atkinson Hyperlegible";font-style:normal;font-weight:700;font-display:swap;src:url("fonts/atkinson-700.woff2") format("woff2")}
+@font-face{font-family:"Atkinson Hyperlegible";font-style:italic;font-weight:400;font-display:swap;src:url("fonts/atkinson-400i.woff2") format("woff2")}
+@font-face{font-family:"Unbounded";font-style:normal;font-weight:500;font-display:swap;src:url("fonts/unbounded.woff2") format("woff2")}
+@font-face{font-family:"Unbounded";font-style:normal;font-weight:600;font-display:swap;src:url("fonts/unbounded.woff2") format("woff2")}
+@font-face{font-family:"Unbounded";font-style:normal;font-weight:800;font-display:swap;src:url("fonts/unbounded.woff2") format("woff2")}
+@font-face{font-family:"Unbounded";font-style:normal;font-weight:900;font-display:swap;src:url("fonts/unbounded.woff2") format("woff2")}
+@font-face{font-family:"Dela Gothic One";font-style:normal;font-weight:400;font-display:swap;src:url("fonts/dela-gothic-one.woff2") format("woff2")}
 /* Académie KOTSU : carte d'élève, missions par rang, pictos autocollants. Couleur du profil dans --child / --acc. */
 :root{
   --paper:#F3F6F5; --card:#FFFFFF; --ink:#0D3B45; --muted:#4F6B70; --line:#D5E2E0; --soft:#E9F0EF;
@@ -129,6 +138,7 @@ a{color:var(--childfg,var(--child))}
 .mtext{display:flex;flex-direction:column;gap:2px;min-width:0}
 .lab{font-weight:700}
 .det{font-size:.88rem;color:var(--muted)}
+.consigne{margin:2px 0 10px}
 .m.calm{padding:7px 6px}
 .m.calm .lab{font-weight:400;color:var(--muted)}
 .m.calm .pic{opacity:.7;box-shadow:none;border-color:var(--rC)}
@@ -1256,6 +1266,8 @@ details.xl.lo{display:block;padding:0}
 .va-none{border-top:1px solid var(--line);margin:0;min-height:44px;display:flex;align-items:center;gap:.3em}
 .in-f{margin-top:var(--sp-3)}
 .impsum{border:2px solid var(--ink);border-radius:var(--r-s);padding:var(--sp-3)}
+#backupf small{font-weight:400}
+.bk-warn{background:var(--soft);border-radius:var(--r-s);padding:var(--sp-3);margin:var(--sp-2) 0 var(--sp-3)}
 .impsum .btnrow{display:flex;flex-wrap:wrap;gap:var(--sp-2)}
 .impsum .btnrow .btn{flex:1 1 130px;margin:0}
 #wx-off{align-self:flex-start;min-height:44px;padding:0}
@@ -1431,8 +1443,8 @@ button.ocell{cursor:pointer}
 <body>
 <div id="root"><p style="padding:2rem;font-family:sans-serif">Chargement de l’Académie…</p></div>
 <script src="config.js?v=0.37.0"></script>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js?sri=1" integrity="sha384-GFr3yTh5lJznCbZfpTtXnwboFsxqtTQoeTZCRHhE0579KrRmlCzen5AA8ohaB5ug" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+<script src="lib/supabase-2.45.4.min.js" integrity="sha384-GFr3yTh5lJznCbZfpTtXnwboFsxqtTQoeTZCRHhE0579KrRmlCzen5AA8ohaB5ug" crossorigin="anonymous"></script>
 <script src="origami.js?v=0.36.0"></script>
-<script src="app.js?v=0.40.0"></script>
+<script src="app.js?v=0.41.0"></script>
 </body>
 </html>

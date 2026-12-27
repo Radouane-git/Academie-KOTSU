@@ -14,6 +14,7 @@ que des messages génériques et des compteurs, jamais de données personnelles.
 from __future__ import annotations
 
 import asyncio
+import base64
 import json
 import os
 import re
@@ -21,6 +22,7 @@ import sys
 import traceback
 import unicodedata
 from datetime import date, timedelta
+from urllib.parse import quote, quote_plus
 
 import requests
 
@@ -73,10 +75,44 @@ class Supa:
             self.upsert("private_kv", [{"key": key, "value": value}])
 
 
+def _formes(v: str) -> set[str]:
+    """Les écritures possibles d'un même secret : telle quelle, sans espaces autour, dans une adresse, en JSON, en base64."""
+    out = set()
+    for x in {v, v.strip()}:
+        js = json.dumps(x)[1:-1]
+        out |= {x, js, ed_fetch._enc(x), json.dumps(ed_fetch._enc(x))[1:-1], quote(x, safe=""), quote_plus(x), repr(x)[1:-1],
+                base64.b64encode(x.encode()).decode()}
+    return {x for x in out if len(x) >= 4}   # plus court : ce serait des lettres de tous les jours
+
+
+def masquer(x):
+    """Remplace par « *** » les identifiants EcoleDirecte et la clé secrète, partout : texte, listes, dictionnaires (0.41.0).
+    Le dossier de l'utilisateur du PC (il contient souvent un nom) devient « ~ »."""
+    if isinstance(x, dict):
+        return {k: masquer(v) for k, v in x.items()}
+    if isinstance(x, (list, tuple)):
+        return [masquer(v) for v in x]
+    if not isinstance(x, str):
+        return x
+    formes = {f for k in ("ED_USERNAME", "ED_PASSWORD", "SUPABASE_SERVICE_KEY") for f in _formes(os.environ.get(k) or "")}
+    for f in sorted(formes, key=len, reverse=True):   # le plus long d'abord : jamais un morceau oublié
+        x = re.sub(re.escape(f), "***", x, flags=re.I)
+    maison = os.path.expanduser("~")
+    if len(maison) > 3:
+        x = re.sub(re.escape(maison), "~", x, flags=re.I)
+    return x
+
+
+def _trace() -> str:
+    """Pile d'appels de l'erreur en cours, masquée AVANT d'être raccourcie (sinon un mot de passe coupé en deux passerait)."""
+    return masquer(traceback.format_exc())[-1500:]
+
+
 def log(db: Supa, status: str, message: str, details: dict | None = None):
+    message = masquer(message)
     print(f"[{status}] {message}")
     try:
-        db.insert("sync_log", {"status": status, "message": message, "details": details or {}})
+        db.insert("sync_log", {"status": status, "message": message, "details": masquer(details or {})})
     except Exception:
         print("Impossible d’écrire dans sync_log")
 
@@ -173,7 +209,7 @@ def garder_connus(lus: dict, copie: dict, ids: list[str]) -> None:
 
 
 def _sans_secret(e: Exception) -> str:
-    return str(e).replace(os.environ.get("ED_USERNAME") or "\0", "***").replace(os.environ.get("ED_PASSWORD") or "\0", "***")[:300]
+    return masquer(str(e))[:300]
 
 
 def match_child(children: list[dict], ed_name: str) -> str | None:
@@ -302,7 +338,7 @@ def main() -> int:
         try:
             codes.append(synchro_famille(fdb, acces_ent=False, demo=demo))
         except Exception as e:  # noqa: BLE001 : la famille suivante doit passer quand même
-            log(fdb, "error", f"Planning non recalculé ({type(e).__name__}).", {"trace": traceback.format_exc()[-1500:]})
+            log(fdb, "error", f"Planning non recalculé ({type(e).__name__}).", {"trace": _trace()})
             codes.append(1)
     return max(codes)
 
@@ -404,7 +440,7 @@ def synchro_famille(db: Supa, acces_ent: bool = True, demo: bool = False) -> int
         except Exception as e:  # noqa: BLE001
             msg = _sans_secret(e)
             log(db, "error", f"Connexion ou lecture EcoleDirecte impossible ({type(e).__name__} : {msg}).",
-                {"trace": traceback.format_exc()[-1500:]})
+                {"trace": _trace()})
             # Pile d'appels sans valeurs : seulement fichiers / lignes / types d'erreur
             for fr in traceback.extract_tb(e.__traceback__)[-6:]:
                 print(f"  à {os.path.basename(fr.filename)}:{fr.lineno} dans {fr.name}")
