@@ -29,7 +29,7 @@ grant select on avant to authenticated, service_role;
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"22222222-2222-2222-2222-222222222222","role":"authenticated"}';
 do $$ declare t text; n bigint; begin
- foreach t in array array['settings','plans','checks','extras','sync_log','mfa_answers','private_kv','ideas','stamps','sensei_messages','books','cancellations','teacher_notes','tips','reading','challenges','parent_codes','parent_cles'] loop
+ foreach t in array array['settings','plans','checks','extras','sync_log','mfa_answers','private_kv','ideas','stamps','sensei_messages','books','cancellations','teacher_notes','tips','reading','challenges','parent_codes','parent_cles','acceptations'] loop
   begin execute format('select count(*) from public.%I', t) into n; exception when insufficient_privilege then n:=0; end;   -- lecture refusée : encore mieux
   if n<>0 then raise exception 'FUITE : la famille 2 voit % ligne(s) de %', n, t; end if;
  end loop;
@@ -85,7 +85,7 @@ end $$;
 reset role;
 -- 8. Aucune table sans cloison ni famille (une table ajoutée plus tard et oubliée fait échouer ce test)
 do $$ declare t text; begin
- select string_agg(c.relname, ', ') into t from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and c.relkind='r' and c.relname not in('families','family_members','invitations')
+ select string_agg(c.relname, ', ') into t from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and c.relkind='r' and c.relname not in('families','family_members','invitations','editeur')   -- editeur (0.45) : une ligne pour tous, fermée au site
   and not (c.relrowsecurity and exists(select 1 from pg_policy p where p.polrelid=c.oid and not p.polpermissive) and exists(select 1 from pg_constraint k where k.conrelid=c.oid and k.contype='f' and k.confrelid='public.families'::regclass));
  if t is not null then raise exception 'Table(s) sans cloison : %', t; end if;
  if exists(select 1 from pg_publication where pubname='supabase_realtime' and pubdelete) then raise exception 'Les effacements sont encore diffusés en direct'; end if;

@@ -432,6 +432,14 @@ Une famille sans enfant voit d'abord une présentation de cinq écrans (une minu
 missions qui se rangent, les efforts, le suivi des parents. « Passer » mène à l'accueil « Commencez par votre enfant », où « Revoir la présentation » la
 relance ; le dernier bouton ouvre l'étape 1 de l'ajout. Aucune mention d'EcoleDirecte : elle doit rester vraie en saisie manuelle. Essai : `?demo&neuve`.
 
+## 7 quinquies. Textes juridiques et accord (0.45)
+
+- Adresses : `#mentions`, `#cgu`, `#confidentialite`, `#confidentialite/eleve`, `#confidentialite/primaire`, lisibles sans compte. Textes dans `site/textes.js`.
+- **Chaque phrase doit être vraie dans l'appli.** Une règle change (durée, service appelé, donnée gardée) : corriger le texte dans la même version.
+- Changer `version` redemande l'accord de chaque famille dans Parents → Semaine, avec la phrase `change`. Changement important : `effet` au moins 30 jours
+  plus tard. Une faute corrigée ne change pas la version.
+- L'accord ne bloque jamais l'appli et n'est jamais demandé dans l'espace d'un enfant. Essai : `?demo&conditions`.
+
 ## 8. Hors périmètre (pour l'instant)
 
 Écouter la consigne (primaire), choisir Pronote comme source, notes de l'ENT, bilan du dimanche :

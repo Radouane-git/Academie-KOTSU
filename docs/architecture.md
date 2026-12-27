@@ -134,6 +134,8 @@ auth.users 1 ── 1 family_members * ── 1 families 1 ──< * toutes les 
 | `tips` | conseils de la famille (titre, texte, source, matière, moments, enfant) | site |
 | `teacher_notes` | retours des professeurs : original privé, version pour l'enfant, objectif, partage | site, seulement par `parents_lire`, `retours_ecrire` et `retours_effacer` (0.43) |
 | `parent_codes` | code parent d'une famille : empreinte, essais ratés, attente (0.43) ; aucun accès depuis le site | `code_changer`, `code_ouvrir` |
+| `acceptations` | version des conditions acceptée, par compte, avec la date de la base (0.45) ; ni modifiable ni effaçable depuis le site | `new_account` à la création du compte, sinon le site |
+| `editeur` | une ligne : nom et contact de la personne qui tient l'Académie (0.45) ; sans contact, celui de `site/textes.js` ; aucun accès direct depuis le site | `editeur_regler` (SQL Editor) ; lu par `editeur()`, le nom pour les familles seulement |
 | `parent_cles` | empreinte de la clé de chaque appareil déverrouillé, valable un jour ou un an (0.43) ; aucun accès depuis le site | `code_ouvrir`, `code_changer` |
 | `sync_log` | résultat de chaque synchro (état, message court, détails techniques sans donnée personnelle) | synchro |
 | `mfa_answers` | réponse à la question de sécurité de l'ENT, le temps que l'appareil soit reconnu ; aucun accès depuis le site (0.41.1) | synchro |

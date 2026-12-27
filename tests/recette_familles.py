@@ -101,6 +101,7 @@ async def site():
             await pg.fill("#fid", i)
             await pg.fill("#np", m)
             await pg.fill("#np2", m2 or m)
+            await pg.check("#sok")   # 0.45 : conditions acceptées par l'adulte
             await pg.click("#signup [type=submit]")
             await att(900)
         await pg.click("#to-new")

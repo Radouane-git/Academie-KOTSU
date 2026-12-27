@@ -5,6 +5,18 @@ Numérotation : `MAJEUR.MINEUR.CORRECTIF` (ex. 0.2.1).
 - **mineur** (0.**2**.0) : une nouveauté (un réglage, un écran, une règle de planning) ;
 - **majeur** (**1**.0.0) : la version jugée stable après plusieurs semaines d'usage réel.
 
+## [0.45.0] – 2026-12-27
+
+**Les règles du jeu écrites, et un e-mail si la synchro ne passe plus.** Un bloc SQL à lancer : « v0.45.0 », en fin de `supabase/schema.sql`.
+- **Mentions légales, conditions d'utilisation, confidentialité**, en bas de chaque page et dès la connexion. La confidentialité a trois versions :
+  parents, collège et lycée, primaire ; un enfant ouvre la sienne depuis son espace (« Ce que KOTSU sait de toi »).
+- **À la création du compte**, l'adulte coche qu'il accepte les conditions ; il peut les lire sans perdre ce qu'il a tapé. La base garde la version et la date.
+- **Familles déjà là, ou texte modifié** : l'accord est demandé dans l'espace Parents, sans rien bloquer. Date visible dans Paramètres → « Vos données ».
+- **Une adresse de contact** : contact@academie-kotsu.fr. **Le nom** de la personne qui tient l'Académie est dans la base, jamais dans le code. Il n'est
+  écrit qu'à un endroit, dans la confidentialité, et seules les familles le voient.
+- **Alerte par e-mail** : chaque soir vers 20h, GitHub vérifie que la synchro marche ; sinon il écrit au propriétaire du dépôt, même si le PC est éteint.
+- Tests : `tests/recette_textes.py` et `tests/simulation_veille.py` (nouveaux).
+
 ## [0.44.0] – 2026-12-27
 
 **Une présentation à la première connexion.** Aucun bloc SQL. Rien ne change pour une famille déjà installée.

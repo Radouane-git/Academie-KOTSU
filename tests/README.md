@@ -38,6 +38,9 @@ Code parent et retours privés (0.43), sur une base arrêtée juste avant le blo
 Présentation à la première connexion (0.44) : `python3 tests/base_essai.py essai`, puis `python3 tests/recette_presentation.py essai` (huit tailles d'écran,
 clavier, doigt, puis une famille neuve sur la base d'essai).
 
+Textes juridiques et accord (0.45) : `python3 tests/base_essai.py essai v0.43.0`, puis `python3 tests/recette_textes.py essai`. Alerte par e-mail :
+`python3 tests/base_essai.py essai`, puis `python3 tests/simulation_veille.py essai`.
+
 Préversion : donner son adresse en argument, ex. `python3 tests/recette_parcours.py "http://localhost:8765/preview/?demo"`
 (même chose pour les autres scripts) ; comparer avec le résultat sur la production, seules les différences comptent.
 

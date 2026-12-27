@@ -1,0 +1,25 @@
+name: Synchro KOTSU en panne ?
+
+# Une fois par soir, après la synchro de 18h : si elle ne passe plus, ce travail échoue et GitHub envoie un e-mail.
+on:
+  schedule:
+    - cron: "10 19 * * *"   # heure universelle : 20h10 à Paris l'hiver, 21h10 l'été
+  workflow_dispatch:
+    inputs:
+      essai:
+        description: "Essai : échouer exprès, pour vérifier que l'e-mail arrive"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  veille:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/veille.py
+        env:
+          ESSAI: ${{ inputs.essai }}

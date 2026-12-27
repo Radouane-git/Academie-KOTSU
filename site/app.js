@@ -184,6 +184,7 @@ function flash(k,text,err){S.msg[k]={t:text,e:!!err};render();setTimeout(functio
 function loadAll(){
  if(DEMO){
   return fetch("demo.json").then(function(r){return r.json();}).then(function(d){
+   S.acc=/[?&]conditions\b/.test(location.search)?[]:[{version:TXT?TXT.version:TODAY,at:TODAY+"T10:00:00Z"}];
    d=oriShift(d);if(S.demoVide)return;S.fam=d.settings.famille;S.plans=d.plans.sort(function(a,b){return a.week_start<b.week_start?-1:1;});
    try{S.done=JSON.parse(lsGet("planning-demo-done")||"{}");}catch(e){S.done={};}try{S.diff=JSON.parse(lsGet("planning-demo-diff")||"{}");}catch(e){S.diff={};}try{S.meth=JSON.parse(lsGet("planning-demo-meth")||"{}");}catch(e){S.meth={};}
    S.sync=/[?&]ed-ferme\b/.test(location.search)?{status:"ok",ran_at:TODAY+"T07:02:00",details:{ed:"ferme_vacances",ed_erreur:"EDError",devoirs_lus_le:addDays(TODAY,-4)}}:d.sync;S.ideas=d.ideas||[];S.stamps=d.stamps||[];S.sensei=d.sensei||[];S.books=d.books||[];S.cancels=d.cancellations||[];S.notes=d.teacher_notes||[];S.tips=d.tips||[];S.reading=d.reading||[];S.extras=d.extras||[];S.challenges=d.challenges||[];oriDemo(d);S.syncOk=/[?&]synchro-ancienne\b/.test(location.search)?{ran_at:new Date(Date.now()-30*3600e3).toISOString(),status:"ok"}:null;demoExtras();rLoad();start();
@@ -204,8 +205,10 @@ function loadAll(){
   sb.from("tips").select("*").order("created_at",{ascending:false}),
   sb.from("reading").select("*").order("created_at",{ascending:false}),
   sb.from("challenges").select("*").order("created_at",{ascending:false}),
-  sb.from("sync_log").select("ran_at,status").eq("status","ok").order("ran_at",{ascending:false}).limit(1)
+  sb.from("sync_log").select("ran_at,status").eq("status","ok").order("ran_at",{ascending:false}).limit(1),
+  sb.from("acceptations").select("version,at")
  ]).then(function(r){
+  S.acc=r[15].error?null:(r[15].data||[]);
   S.syncOk=(!r[14].error&&r[14].data&&r[14].data[0])||null;
   S.challengesMissing=!!r[13].error;S.challenges=r[13].error?[]:(r[13].data||[]);
   S.readingMissing=!!r[12].error;S.reading=r[12].error?[]:(r[12].data||[]);rLoad();
@@ -335,6 +338,7 @@ function start(){
  var saved=null,on=null;try{saved=sessionStorage.getItem("planning-day");on=sessionStorage.getItem("planning-day-on");}catch(e){}
  S.day=(saved&&on===TODAY&&planOf(saved))?saved:defaultDay();
  if(!S.wk||!planOf(S.wk))S.wk=defaultDay();
+ S.porte=null;
  render();subscribe();
 }
 function saveDay(d){try{sessionStorage.setItem("planning-day",d);sessionStorage.setItem("planning-day-on",TODAY);}catch(e){}}
@@ -572,14 +576,46 @@ function renderEdt(c,date){
 function senseiFor(cid){var m=S.sensei.filter(function(x){return x.child===cid||x.child==="tous";}).sort(function(a,b){return a.created_at<b.created_at?1:-1;});return m[0]||null;}
 
 /* --- écrans --- */
-function renderError(t){root.innerHTML='<div class="login"><div class="card"><h2>Problème</h2><p>'+esc(t)+'</p></div></div>';}
+function renderError(t){S.porte=function(){renderError(t);};root.innerHTML='<div class="login"><div class="card"><h2>Problème</h2><p>'+esc(t)+'</p></div></div>';}
 /* 0.37.0 : une famille = un identifiant et un mot de passe. L'identifiant devient l'adresse du compte (identifiant@FAMILY_DOMAIN) ;
    une vraie adresse e-mail marche aussi. La base ne rend ensuite que les données de cette famille (règles d'accès de schema.sql). */
+/* 0.45.0 : mentions légales, conditions, confidentialité (textes.js). Chaque texte a son adresse ; lisible sans être connecté. */
+var TXT=window.KOTSU_TEXTES||null,LEGK={mentions:"mentions",cgu:"cgu",confidentialite:"confidentialite","confidentialite/eleve":"eleve","confidentialite/primaire":"primaire"};
+function legalKey(){return TXT&&LEGK[(location.hash||"").slice(1)]||"";}
+/* Qui tient l'Académie : la base le dit (jamais dans le code) ; sans réponse, une phrase qui reste vraie. Où lui écrire : la base, sinon TXT.contact. */
+function legalWho(code,done){if(DEMO){S.ed={nom:"Prénom Nom (exemple)"};return;}
+ if(!sb||!sb.rpc||S.edBusy||(S.ed&&(S.ed.nom||!code)))return;S.edBusy=true;
+ sb.rpc("editeur",{p_code:code||null}).then(function(q){S.edBusy=false;if(!q.error&&q.data){S.ed=q.data;done();}},function(){S.edBusy=false;});}
+function legalHtml(k){var e=S.ed||{},c=e.contact||TXT.contact,m='<a href="mailto:'+esc(c)+'">'+esc(c)+'</a>',qui=e.nom?"<b>"+esc(e.nom)+"</b>, un particulier":"la personne qui vous a donné votre code d’invitation";
+ return TXT[k][1].replace(/\{(\w+)\}/g,function(x,n){return n==="QUI"?qui:n==="ECRIRE"||n==="ECRIRE_TU"?"à "+m:x;}).replace(/ ([:;?!»])/g,"\u00a0$1").replace(/« /g,"«\u00a0");}
+function legalDate(){var d=function(x){return fmtDate(x,{day:"numeric",month:"long",year:"numeric"});};return "Version du "+d(TXT.version)+(TXT.effet>TODAY?", appliquée à partir du "+d(TXT.effet):"");}
+function legalTabs(k){return ["confidentialite","eleve","primaire"].indexOf(k)<0?"":'<nav class="wtoggle lg-tabs" aria-label="Pour qui">'+[["confidentialite","Parents","#confidentialite"],["eleve","Collège, lycée","#confidentialite/eleve"],["primaire","Primaire","#confidentialite/primaire"]].map(function(t){return '<button type="button" data-legtab="'+t[2]+'" aria-pressed="'+(t[0]===k)+'">'+t[1]+'</button>';}).join("")+'</nav>';}
+function legalPage(k){legalWho(null,function(){if(legalKey())render();});
+ return '<div class="wrap legal-wrap"><div class="narrow settings"><section class="hero set-hero" style="background-color:#3A4250;color:#fff"><button class="set-back" type="button" data-legback="1">← Retour</button><h1>'+esc(TXT[k][0])+'</h1></section>'+legalTabs(k)+'<article class="card legal">'+legalHtml(k)+'<p class="lg-date">'+esc(legalDate())+'</p></article>'+legalLinks()+'</div></div>';}
+function legalLinks(kid){return TXT?'<nav class="lg-links" aria-label="Textes du site">'+(kid?'<a href="#confidentialite/'+kid+'">Ce que KOTSU sait de toi</a>':'<a href="#confidentialite">Confidentialité</a><a href="#cgu">Conditions d’utilisation</a>')+'<a href="#mentions">Mentions légales</a></nav>':'';}
+/* Pendant la création du compte : le texte s'ouvre par-dessus, rien de ce qui est tapé n'est perdu */
+function legalOver(k,btn){var o=document.getElementById("legov"),code=document.getElementById("sc"),f=document.querySelector("#root>.login");if(o)o.remove();
+ var draw=function(){o.innerHTML='<div class="narrow settings"><section class="hero set-hero" style="background-color:#3A4250;color:#fff"><button class="set-back" type="button">← Retour</button><h1 id="lg-t">'+esc(TXT[k][0])+'</h1></section><article class="card legal">'+legalHtml(k)+'<p class="lg-date">'+esc(legalDate())+'</p></article><button class="btn sec lg-close" type="button">Fermer</button></div>';};
+ var shut=function(){o.remove();if(f)f.inert=false;if(btn&&btn.isConnected)btn.focus({preventScroll:true});};
+ o=document.createElement("div");o.id="legov";o.className="legal-over";o.setAttribute("role","dialog");o.setAttribute("aria-modal","true");o.setAttribute("aria-labelledby","lg-t");
+ o.addEventListener("click",function(e){var a=e.target.closest("a[href^='#'],button");if(!a)return;e.preventDefault();e.stopPropagation();var n=a.tagName==="A"&&LEGK[a.getAttribute("href").slice(1)];if(n){k=n;draw();o.scrollTop=0;o.querySelector(".set-back").focus();}else shut();});
+ o.addEventListener("keydown",function(e){if(e.key==="Escape"){e.stopPropagation();shut();}});
+ legalWho(code&&code.value.trim(),function(){if(o.isConnected){var y=o.scrollTop;draw();o.scrollTop=y;o.querySelector(".set-back").focus({preventScroll:true});}});
+ draw();root.appendChild(o);if(f)f.inert=true;o.querySelector(".set-back").focus({preventScroll:true});}
+/* L'accord d'une famille déjà là, ou une nouvelle version : demandé dans l'espace Parents, sans rien bloquer. S.acc : null = base pas encore prête. */
+function accLast(){return (S.acc||[]).reduce(function(a,x){return !a||x.version>a.version?x:a;},null);}
+function accDue(){var l=accLast();return !!(TXT&&S.acc&&!S.offline&&(!l||l.version<TXT.version));}
+function accCard(){if(!accDue()&&!S.msg.acc)return "";if(!accDue())return msgHtml("acc");var n=!!accLast();
+ return '<section class="card acc-card"><h2>'+(n?"Les conditions changent":"Les conditions d’utilisation sont écrites")+'</h2><p>'+esc(n?(TXT.change||"Une nouvelle version est en ligne.")+(TXT.effet>TODAY?" À partir du "+fmtDate(TXT.effet,{day:"numeric",month:"long",year:"numeric"})+".":""):"Elles disent ce que fait KOTSU, et ce que deviennent vos données. À lire une fois, par un parent.")+'</p><p class="lg-links"><a href="#cgu">Lire les conditions</a><a href="#confidentialite">Lire la confidentialité</a></p><button class="btn" type="button" data-act="acc-ok"'+(S.accBusy?" disabled":"")+'>J’ai lu et j’accepte les conditions</button>'+msgHtml("acc")+'</section>';}
+function accOk(){if(S.accBusy)return;var v=TXT.version,fin=function(){S.accBusy=false;S.acc=(S.acc||[]).concat([{version:v,at:new Date().toISOString()}]);flash("acc","Merci, c’est noté. Vous pouvez relire ces textes en bas de chaque page.");};
+ if(DEMO){fin();return;}if(!navigator.onLine){flash("acc","Pas de réseau : réessayez dans un moment.",true);return;}S.accBusy=true;
+ sb.from("acceptations").insert({version:v}).then(function(r){if(r.error&&!/duplicate|23505/i.test((r.error.message||"")+" "+(r.error.code||""))){S.accBusy=false;flash("acc","Pas enregistré : "+(netErr(r.error.message)?"réessayez dans un moment.":r.error.message),true);}else fin();},function(){S.accBusy=false;flash("acc","Pas enregistré : réessayez dans un moment.",true);});}
 var FKEY="kotsu-famille";
 function famMail(x){x=String(x||"").trim().toLowerCase();return x.indexOf("@")>0?x:famId(x)+"@"+CFG.FAMILY_DOMAIN;}
 function renderLogin(err,typed){
+ S.porte=renderLogin;if(legalKey()){render();return;}
  var id=typed!=null?typed:lsGet(FKEY)||"";
- root.innerHTML='<div class="login"><form class="card f login-card" id="login">'+logo(84)+'<div class="brand-big"><span>ACADÉMIE</span><b>KOTSU</b></div><p class="tagline">Devoirs, missions et organisation</p><label for="fid">Quelle famille ?<input id="fid" type="text" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="Identifiant de la famille" required value="'+esc(id)+'"></label><label for="pw">Mot de passe familial<input id="pw" type="password" autocomplete="current-password" required></label><button class="btn" type="submit">Entrer à l’Académie</button>'+(err?'<p class="msg err" role="alert">'+esc(err)+'</p>':'')+'<p class="login-new">Première fois ? <button type="button" class="linkbtn" id="to-new">Créer mon identifiant</button></p></form></div>';
+ root.innerHTML='<div class="login"><form class="card f login-card" id="login">'+logo(84)+'<div class="brand-big"><span>ACADÉMIE</span><b>KOTSU</b></div><p class="tagline">Devoirs, missions et organisation</p><label for="fid">Quelle famille ?<input id="fid" type="text" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="Identifiant de la famille" required value="'+esc(id)+'"></label><label for="pw">Mot de passe familial<input id="pw" type="password" autocomplete="current-password" required></label><button class="btn" type="submit">Entrer à l’Académie</button>'+(err?'<p class="msg err" role="alert">'+esc(err)+'</p>':'')+'<p class="login-new">Première fois ? <button type="button" class="linkbtn" id="to-new">Créer mon identifiant</button></p>'+legalLinks()+'</form></div>';
  if(err)document.getElementById("pw").focus();
  document.getElementById("to-new").addEventListener("click",function(){renderSignup();});
  document.getElementById("login").addEventListener("submit",function(e){
@@ -598,20 +634,21 @@ function renderLogin(err,typed){
    Le code est vérifié par la base au moment de créer le compte (new_account dans schema.sql), pas ici. Lien direct : #invitation=CODE */
 function famId(x){return fold(x).trim().replace(/[^a-z0-9.@]+/g,"-").replace(/^[-.]+|[-.]+$/g,"");}
 function renderSignup(err,v){
+ S.porte=function(){renderSignup();};
  v=v||{code:(/^#invitation=([\w-]+)$/.exec(location.hash)||[])[1]||"",id:""};
  var pwf=function(id,l,h){return '<label for="'+id+'">'+l+'<input id="'+id+'" type="password" autocomplete="new-password" minlength="8" required>'+(h?'<small>'+h+'</small>':'')+'</label>';};
- root.innerHTML='<div class="login"><form class="card f login-card" id="signup">'+logo(64)+'<h1 class="login-h">Créer mon identifiant</h1><label for="sc">Code d’invitation<input id="sc" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD-1234-EF56" required value="'+esc(v.code)+'"></label><label for="fid">Quelle famille ?<input id="fid" type="text" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="40" placeholder="Votre nom de famille" required value="'+esc(v.id)+'"><small>Ce sera votre identifiant, le même pour toute la famille.</small></label>'+pwf("np","Mot de passe familial","8 caractères au moins. Trois mots au hasard, c’est solide et facile à retenir.")+pwf("np2","Le même, encore une fois")+'<button class="btn" type="submit">Créer mon identifiant</button>'+(err?'<p class="msg err" role="alert">'+err+'</p>':'')+'<p class="login-new"><button type="button" class="linkbtn" id="to-old">J’ai déjà un identifiant</button></p></form></div>';
+ root.innerHTML='<div class="login"><form class="card f login-card" id="signup">'+logo(64)+'<h1 class="login-h">Créer mon identifiant</h1><label for="sc">Code d’invitation<input id="sc" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD-1234-EF56" required value="'+esc(v.code)+'"></label><label for="fid">Quelle famille ?<input id="fid" type="text" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="40" placeholder="Votre nom de famille" required value="'+esc(v.id)+'"><small>Ce sera votre identifiant, le même pour toute la famille.</small></label>'+pwf("np","Mot de passe familial","8 caractères au moins. Trois mots au hasard, c’est solide et facile à retenir.")+pwf("np2","Le même, encore une fois")+(TXT?'<div class="sg-ok"><label class="chkline" for="sok"><input id="sok" type="checkbox" required'+(v.ok?" checked":"")+'><span>J’ai l’autorité parentale (ou je suis un étudiant majeur) et j’accepte les conditions d’utilisation.</span></label><p class="lg-links"><button type="button" class="linkbtn" data-legal="cgu">Lire les conditions</button><button type="button" class="linkbtn" data-legal="confidentialite">Ce que deviennent vos données</button></p></div>':"")+'<button class="btn" type="submit">Créer mon identifiant</button>'+(err?'<p class="msg err" role="alert">'+err+'</p>':'')+'<p class="login-new"><button type="button" class="linkbtn" id="to-old">J’ai déjà un identifiant</button></p></form></div>';
  var el=function(i){return document.getElementById(i);};
  if(err){el(v.f||"np").focus();if(v.f==="fid")el("fid").select();}
  el("to-old").addEventListener("click",function(){renderLogin();});
  el("signup").addEventListener("submit",function(e){
   e.preventDefault();var b=e.target.querySelector("[type=submit]");if(b.disabled)return;
-  var d={code:el("sc").value.trim(),id:famId(el("fid").value)},p=el("np").value,no=function(t,f){d.f=f;renderSignup(t,d);if(f!=="np")["np","np2"].forEach(function(x){document.getElementById(x).value=p;});};
+  var d={code:el("sc").value.trim(),id:famId(el("fid").value),ok:!!(el("sok")||{}).checked},p=el("np").value,no=function(t,f){d.f=f;renderSignup(t,d);if(f!=="np")["np","np2"].forEach(function(x){document.getElementById(x).value=p;});};
   if(d.id.length<3){no("Choisissez un identifiant d’au moins 3 lettres.","fid");return;}
   if(p!==el("np2").value){no("Les deux mots de passe sont différents.","np");return;}
   b.disabled=true;
   if(DEMO){if(d.id==="martin")no(famTaken(d),"fid");else demoVide();return;}
-  sb.auth.signUp({email:famMail(d.id),password:p,options:{data:{invitation:d.code}}}).then(function(r){
+  sb.auth.signUp({email:famMail(d.id),password:p,options:{data:TXT?{invitation:d.code,conditions:TXT.version}:{invitation:d.code}}}).then(function(r){
    if(!r.error&&r.data&&r.data.session){try{history.replaceState(null,"",location.pathname+location.search);}catch(x){}famIn(d.id);return;}
    var m=r.error?String(r.error.message||""):"";
    if(!r.error)no("Compte créé, mais Supabase attend une confirmation par e-mail : la personne qui gère l’Académie doit retirer ce réglage.","fid");
@@ -638,7 +675,7 @@ function famOwn(uid){var o=lsGet(OWN);if(o===uid)return;
  famMove(OWN_RE,"@"+uid+"|","");lsSet(OWN,uid);}
 /* Se déconnecter : plus de planning lisible hors ligne ; les coches pas encore parties sont gardées pour le retour */
 function famOut(){lsDel(SNAP);lsDel(BRK);cleOut();ssSet("planning-day",null);}
-function noFamily(){root.innerHTML='<div class="login"><div class="card login-card"><h2>Ce compte n’a pas encore de famille</h2><p>La personne qui gère l’Académie doit terminer sa création.</p><button class="btn" type="button" data-act="logout">Se déconnecter</button></div></div>';}
+function noFamily(){S.porte=noFamily;root.innerHTML='<div class="login"><div class="card login-card"><h2>Ce compte n’a pas encore de famille</h2><p>La personne qui gère l’Académie doit terminer sa création.</p><button class="btn" type="button" data-act="logout">Se déconnecter</button></div></div>';}
 /* Famille qui vient d'arriver : aucun enfant, aucun réglage */
 function demoVide(){S.fam={children:[]};S.vide=true;S.plans=[];S.done={};S.sync=null;S.demoVide=true;start();}
 /* ---- 0.44.0 : la présentation, cinq écrans à faire défiler, une seule fois, avant le premier enfant (maquette validée le 26/12) ----
@@ -1370,10 +1407,12 @@ function tipForm(){
 function renderTipsParents(){
  var fam=S.tips;
  return '<section class="card wide tips-card"><div class="ftitle">'+picto("Conseil",36)+'<h2>Conseils de la famille'+(fam.length?' <small class="cnt">('+fam.length+')</small>':'')+'</h2></div>'+(fam.length?firstN(fam,3,"tp",function(t){var c=child(t.child);return openLine("c"+t.id,'<b>'+esc(t.title)+'</b><small>'+esc(tipSrcLabel({src:t.source_type||"famille",from:t.source||""}))+'</small>','<small>'+(t.subject?esc(t.subject)+' · ':'')+esc((t.moments||"general").split(",").map(function(k){return ((t.child==="parents"?PARENT_CTX:MOMENTS).filter(function(m){return m[0]===k;})[0]||["",k])[1];}).join(", "))+' · '+esc(c?c.name:t.child==="parents"?"les parents":"tous")+'</small><p>'+esc(t.body)+'</p>','<button class="btn sec mini" data-edittip="'+esc(t.id)+'">Modifier</button>','<button class="linkbtn del" data-deltip="'+esc(t.id)+'">Supprimer ce conseil</button>');}):'<p class="none">Ajoutez les conseils des professeurs ou vos fiches de livres de méthode : ils s’affichent dans l’onglet Conseils et au bon moment dans les missions.</p>')+'</section>';}
-function footer(){var v=curView();return '<footer class="foot">'+syncLine()+(v==="accueil"||v==="conseils"?'':'<a href="#conseils">Conseils</a>')+(VERSION?'<span class="ver">Version '+VERSION+'</span>':'')+'</footer>';}
+function footer(){var v=curView();return '<footer class="foot">'+syncLine()+(v==="accueil"||v==="conseils"?'':'<a href="#conseils">Conseils</a>')+(VERSION?'<span class="ver">Version '+VERSION+'</span>':'')+legalLinks(child(v)?"eleve":"")+'</footer>';}
 function barH(){var b=root.querySelector(".topbar");if(b)root.style.setProperty("--barh",b.offsetHeight+"px");}
 window.addEventListener("resize",barH);
 function render(){if(S.gone)return;
+ if(legalKey()&&(S.fam||S.porte)){document.body.classList.remove("ori-bg");root.innerHTML=legalPage(legalKey());return;}
+ if(!S.fam&&S.porte){S.porte();return;}
  document.body.classList.toggle("ori-bg",!!S.fam&&isOri(child(curView())));
  /* une ligne qu’on vient d’ouvrir le reste, même si l’écran se redessine au même instant (0.33.0) */
  [].forEach.call(root.querySelectorAll("details[data-more]"),function(d){S.open=S.open||{};S.open[d.getAttribute("data-more")]=d.open;});
@@ -1401,7 +1440,7 @@ function render(){if(S.gone)return;
  else if(v==="parametres")h+=renderSettings(false);
  else if(v==="accueil")h+=renderHome();
  else h+=renderTips(plan);
- if(!ori)h+=footer();
+ h+=ori?legalLinks("primaire"):footer();
  if(ori&&S.focus)h+=renderOriFocus(c);
  else if(c&&S.focus)h+=renderFocus(c);
  else if(c&&S.point&&curSection()==="jour"&&plan)h+=renderPoint(c);
@@ -1701,7 +1740,7 @@ function renderParents(noFam){
   var plan=planOf(viewDay());
   var tot={n:0,t:0};children().forEach(function(c){var w=weekProg(c.id,plan);tot.n+=w.n;tot.t+=w.t;});
   var evc=0;children().forEach(function(c){evc+=evalsFor(c.id).filter(function(e){return e[0]>=TODAY&&dDiff(e[0],TODAY)<=7;}).length;});
-  h+=renderSyncAlert();
+  h+=accCard()+renderSyncAlert();
   if(S.sync&&S.sync.status==="mfa")h+='<div class="card warn"><h2>Question de sécurité EcoleDirecte</h2><p>Double-cliquez sur « Synchro planning » sur le PC : la question s’affiche dans la fenêtre, tapez le numéro de la bonne réponse.</p></div>';
   else if(S.sync&&S.sync.status==="error")h+='<div class="card warn"><h2>La dernière synchronisation a échoué</h2><p>'+esc(S.sync.message||"")+'</p><p>Regardez les devoirs directement dans l’appli EcoleDirecte, puis relancez « Synchro planning ».</p></div>';
   h+=weekBar(plan,tp,pct(tot)+' % fait · '+evc+' épreuve'+(evc>1?"s":"")+' à 7 jours');
@@ -1946,6 +1985,7 @@ function impWrite(){var im=S.imp;if(!im||!im.d||im.busy)return;var d=im.d;
  Promise.all(jobs).then(function(rs){S.imp=null;var bad=rs.filter(function(r){return r.error;})[0];if(bad)flash("import","Une partie n’a pas pu être remise : "+bad.error.message,true);else{flash("import","Sauvegarde remise.");loadAll();}},function(e){S.imp=null;flash("import","Une partie n’a pas pu être remise : "+e.message,true);});}
 /* ------------------------------------------------------------ vos données (0.42.0) : durées, télécharger pour lire, départ d'une famille */
 var ERASE_SQL="Il manque une mise à jour de la base : la personne qui gère l’Académie doit lancer le bloc SQL « v0.42.0 ».";
+function legalCard(){if(!TXT)return "";var a=accLast();return '<section class="card"><h2>Les textes</h2><p>'+(a?"Conditions acceptées le "+esc(longDate(a.at))+" (version du "+esc(longDate(a.version))+").":"Pas encore d’accord noté pour votre famille.")+'</p>'+legalLinks()+'</section>';}
 function dataHtml(){var l=function(t,x){return '<li><b>'+t+'</b><span>'+x+'</span></li>';};
  return '<section class="card"><h2>Télécharger vos données</h2><p>Un fichier à ouvrir dans un navigateur, pour tout lire ou l’imprimer.</p><p>Il n’est pas protégé par un mot de passe : gardez-le dans un endroit privé. Pour pouvoir remettre vos données dans l’Académie, faites plutôt une sauvegarde.</p><div class="btnrow data-row"><button class="btn" type="button" data-act="data-dl">Télécharger mes données</button>'+goBtn("btn sec","#parametres/sauvegarde","Faire une sauvegarde")+'</div>'+msgHtml("data")+'</section>'
   +'<section class="card"><h2>Combien de temps elles sont gardées</h2><ul class="keep">'
@@ -1953,7 +1993,7 @@ function dataHtml(){var l=function(t,x){return '<li><b>'+t+'</b><span>'+x+'</spa
   +l("Retours de professeurs","Toute la scolarité. Vous pouvez en effacer un à tout moment.")
   +l("Livres, sceaux, messages, défis, pliages","Jusqu’à votre départ : ce sont des souvenirs.")
   +l("Journal de la synchro","Trois mois.")
-  +l("Après votre départ","Tout est effacé, au plus tard trois mois après.")+'</ul></section>'
+  +l("Après votre départ","Tout est effacé, au plus tard trois mois après.")+'</ul></section>'+legalCard()
   +moreBox("erase","pline","Effacer notre famille",'<div class="pl-body f"><p>Pour quitter l’Académie : vos données et vos comptes de connexion sont effacés tout de suite, <b>sans retour possible</b>. Vos autres appareils se vident à leur prochaine ouverture avec internet.</p><p>Les fichiers que vous avez téléchargés restent chez vous.</p>'
    +'<form class="f" id="erasef"><label for="er-pw">Mot de passe familial<input id="er-pw" type="password" autocomplete="current-password" required></label><button class="btn sec conf-yes" type="submit" id="er-go"'+(S.erBusy?" disabled":"")+'>'+(S.erBusy?"Un instant…":"Effacer notre famille")+'</button></form>'+msgHtml("erase")+'</div>');}
 /* Le fichier à lire : une page autonome, sans rien aller chercher sur internet */
@@ -1980,6 +2020,7 @@ function dataPage(d,id){
   ["tips","Conseils de la famille",[["title","Titre"],["body","Texte"],["source","Source"],["subject","Matière"]]],
   ["cancellations","Cours annulés",[E,["date","Date",jour],["subject","Matière"],["start","Heure"],["reason","Raison"]]],
   ["checks","Coches",[["id","Mission cochée"],["difficulty","Difficulté (1 à 5)"],["method","Méthode"],["minutes","Minutes"],["updated_at","Cochée le",jour]]],
+  ["acceptations","Conditions acceptées",[["version","Version du",jour],["at","Acceptée le",jour]]],
   ["sync_log","Journal de la synchro",[["ran_at","Date",jour],["status","État"],["message","Message"]]]];
  var sec=function(t,n,h){return '<details><summary>'+esc(t)+(n==null?'':' <small>('+n+')</small>')+'</summary>'+h+'</details>';},
   tab=function(cols,rows){return '<div class="t"><table><thead><tr>'+cols.map(function(c){return '<th>'+esc(c[1])+'</th>';}).join("")+'</tr></thead><tbody>'+rows.map(function(r){return '<tr>'+cols.map(function(c){var v=r[c[0]];return '<td>'+esc(c[2]?c[2](v,r):v)+'</td>';}).join("")+'</tr>';}).join("")+'</tbody></table></div>';},
@@ -1995,7 +2036,7 @@ function doData(){
  if(S.offline){flash("data","Pas de réseau : réessayez dans un moment.",true);return;}
  flash("data","Préparation du fichier…");
  var log=DEMO?Promise.resolve({data:S.sync?[S.sync]:[]}):sb.from("sync_log").select("*").order("ran_at",{ascending:false});
- Promise.all([bkData(),log]).then(function(r){var d=r[0];d.format="kotsu-mes-donnees";delete d.settings.parent_lock;d.tables.sync_log=r[1].data||[];
+ Promise.all([bkData(),log]).then(function(r){var d=r[0];d.format="kotsu-mes-donnees";delete d.settings.parent_lock;d.tables.sync_log=r[1].data||[];d.tables.acceptations=S.acc||[];
   Object.keys(d.tables).forEach(function(t){d.tables[t]=d.tables[t].map(sansFam);});d.plans=d.plans.map(sansFam);
   dlFile(dataPage(d,DEMO?"":lsGet(FKEY)),"text/html;charset=utf-8","kotsu-mes-donnees-"+TODAY+".html");flash("data","Fichier téléchargé : ouvrez-le avec votre navigateur.");
  }).catch(function(e){flash("data","Erreur : "+e.message,true);});}
@@ -2630,7 +2671,7 @@ root.addEventListener("click",function(e){
  var sc=e.target.closest&&e.target.closest("a.sec");if(sc&&!sc.hasAttribute("data-ori")&&!e.ctrlKey&&!e.metaKey){var sh=sc.getAttribute("href");
   if(sh==="#"+curView()){S.day=defaultDay();saveDay(S.day);}else if(/\/semaine$/.test(sh))S.wk=defaultDay();
   if(sh===location.hash){e.preventDefault();S.ask=null;hideUndo();S.mis=null;S.ideaOpen=false;render();window.scrollTo(0,0);var sa=document.querySelector('a.sec[href="'+sh+'"]');if(sa)sa.focus({preventScroll:true});}return;}
- var t=e.target.closest("[data-today],[data-col],[data-mycol],[data-okx],[data-okagain],[data-mistab],[data-misok],[data-misall],[data-misedit],[data-misno],[data-misdel],[data-ori],[data-kd],[data-mtab],[data-brdel],[data-rgo],[data-rback],[data-rjump],[data-cpart],[data-radd],[data-carnetword],[data-rstart],[data-rdel],[data-rdrop],[data-rfinish],[data-tipf],[data-grade],[data-th],[data-zone],[data-sundo],[data-imp],[data-edittip],[data-deltip],[data-note2tip],[data-mopen],[data-mtog],[data-mmin],[data-msave],[data-mskip],[data-ideaok],[data-ideano],[data-ideaedit],[data-ideaeditno],[data-alertok],[data-alertundo],[data-editnote],[data-delnote],[data-editstamp],[data-delstamp],[data-wmode],[data-boost],[data-unboost],[data-editteam],[data-delteam],[data-editmsg],[data-delmsg],[data-rate],[data-rateopen],[data-point],[data-ptclose],[data-ptok],[data-wstep],[data-undo],[data-read],[data-msgopen],[data-askpick],[data-focus],[data-fclose],[data-fdone],[data-fundo],[data-fnext],[data-cancel],[data-uncancel],[data-delbook],[data-view],[data-day],[data-id],[data-go],[data-week],[data-act],[data-delidea],[data-editx],[data-delx],[data-xfilter]");if(!t)return;
+ var t=e.target.closest("[data-legal],[data-legtab],[data-legback],[data-today],[data-col],[data-mycol],[data-okx],[data-okagain],[data-mistab],[data-misok],[data-misall],[data-misedit],[data-misno],[data-misdel],[data-ori],[data-kd],[data-mtab],[data-brdel],[data-rgo],[data-rback],[data-rjump],[data-cpart],[data-radd],[data-carnetword],[data-rstart],[data-rdel],[data-rdrop],[data-rfinish],[data-tipf],[data-grade],[data-th],[data-zone],[data-sundo],[data-imp],[data-edittip],[data-deltip],[data-note2tip],[data-mopen],[data-mtog],[data-mmin],[data-msave],[data-mskip],[data-ideaok],[data-ideano],[data-ideaedit],[data-ideaeditno],[data-alertok],[data-alertundo],[data-editnote],[data-delnote],[data-editstamp],[data-delstamp],[data-wmode],[data-boost],[data-unboost],[data-editteam],[data-delteam],[data-editmsg],[data-delmsg],[data-rate],[data-rateopen],[data-point],[data-ptclose],[data-ptok],[data-wstep],[data-undo],[data-read],[data-msgopen],[data-askpick],[data-focus],[data-fclose],[data-fdone],[data-fundo],[data-fnext],[data-cancel],[data-uncancel],[data-delbook],[data-view],[data-day],[data-id],[data-go],[data-week],[data-act],[data-delidea],[data-editx],[data-delx],[data-xfilter]");if(!t)return;
  if(t&&t.hasAttribute("data-mtab")){S.mTab=t.getAttribute("data-mtab");render();var mb=document.querySelector('[data-mtab="'+S.mTab+'"]');if(mb)mb.focus();return;}
  if(t.hasAttribute("data-ori")){oriClick(t);return;}
  if(t&&t.hasAttribute("data-kd")){kdClick(t);return;}
@@ -2758,6 +2799,10 @@ root.addEventListener("click",function(e){
  if(t.getAttribute("data-act")==="book-close"){brDel("bookf:"+curView());S.bookOpen=false;render();var ob=document.querySelector('[data-act="book-open"]');if(ob)ob.focus();return;}
  if(t.getAttribute("data-act")==="books-all"){S.bookAll=true;render();return;}
  if(t.getAttribute("data-act")==="data-dl"){doData();return;}
+ if(t.getAttribute("data-act")==="acc-ok"){accOk();return;}
+ if(t.hasAttribute("data-legal")){legalOver(t.getAttribute("data-legal"),t);return;}
+ if(t.hasAttribute("data-legtab")){location.replace(t.getAttribute("data-legtab"));return;}
+ if(t.hasAttribute("data-legback")){if(S.legIn)history.back();else location.replace("#accueil");return;}
  if(t.getAttribute("data-act")==="gone-ok"){location.hash="";location.reload();return;}
  if(t.getAttribute("data-act")==="logout"){famOut();sb.auth.signOut().then(function(){location.reload();});return;}
  if(t.hasAttribute("data-xfilter")){S.xFilter=t.getAttribute("data-xfilter");S.editExtra=null;render();return;}
@@ -2787,7 +2832,7 @@ root.addEventListener("keydown",function(e){
  if(e.key==="Tab"&&(S.focus||S.point)){var dlg=document.querySelector(".focus");if(dlg){var fs=[].slice.call(dlg.querySelectorAll('button,a[href],input,select,textarea,[tabindex]:not([tabindex="-1"])')).filter(function(x){return !x.disabled&&x.offsetParent!==null;});
   if(fs.length){var f0=fs[0],fl=fs[fs.length-1];if(!dlg.contains(document.activeElement)){e.preventDefault();f0.focus();return;}if(e.shiftKey&&document.activeElement===f0){e.preventDefault();fl.focus();return;}if(!e.shiftKey&&document.activeElement===fl){e.preventDefault();f0.focus();return;}}}}
  if(e.key==="Escape"&&S.focus){var fk=S.focus;S.focus=null;render();var back=document.querySelector('[data-focus="'+(fk||"").replace(/"/g,'\\"')+'"]');if(back)back.focus();return;}if(e.key==="Escape"&&S.bookOpen&&e.target.closest&&e.target.closest("#bookf")){S.bookOpen=false;render();var ob=document.querySelector('[data-act="book-open"]');if(ob)ob.focus();}});
-window.addEventListener("hashchange",function(){POS[HK]=window.scrollY;var vu=histKey()?POS[histKey()]:null;histSet();S.pmenu=false;S.colOpen=false;S.ret=S.retNext||null;S.retNext=null;if(S.okKeep)S.okKeep=false;else S.okb=null;if(S.sstKeep)S.sstKeep=false;else{S.sst=null;S.sUndo=null;}S.kdErr=null;S.imp=null;S.gSel=null;S.tipFilter="jour";if(RHIST.length&&RHIST[RHIST.length-1]===location.hash)RHIST.pop();rFlush();S.confBack=null;closeDel();S.rstartOpen=false;S.ideaOpen=false;S.mis=null;S.misEdit=null;var hv=(location.hash||"").replace("#","").split("/")[0];if(hv&&hv!=="parametres"&&hv!=="conseils")lsSet("kotsu-view",hv);S.bookOpen=false;S.focus=null;S.point=null;S.ask=null;S.askFocus=null;S.methFocus=null;S.oriP=null;if(S.undoKeep)S.undoKeep=false;else hideUndo();render();var ar=S.afterRender&&document.getElementById(S.afterRender);S.afterRender=null;if(ar)(ar.closest("details")||ar).scrollIntoView({block:"start"});else window.scrollTo(0,vu||0);
+window.addEventListener("hashchange",function(){S.legIn=true;POS[HK]=window.scrollY;var vu=histKey()?POS[histKey()]:null;histSet();S.pmenu=false;S.colOpen=false;S.ret=S.retNext||null;S.retNext=null;if(S.okKeep)S.okKeep=false;else S.okb=null;if(S.sstKeep)S.sstKeep=false;else{S.sst=null;S.sUndo=null;}S.kdErr=null;S.imp=null;S.gSel=null;S.tipFilter="jour";if(RHIST.length&&RHIST[RHIST.length-1]===location.hash)RHIST.pop();rFlush();S.confBack=null;closeDel();S.rstartOpen=false;S.ideaOpen=false;S.mis=null;S.misEdit=null;var hv=(location.hash||"").replace("#","").split("/")[0];if(hv&&hv!=="parametres"&&hv!=="conseils")lsSet("kotsu-view",hv);S.bookOpen=false;S.focus=null;S.point=null;S.ask=null;S.askFocus=null;S.methFocus=null;S.oriP=null;if(S.undoKeep)S.undoKeep=false;else hideUndo();render();var ar=S.afterRender&&document.getElementById(S.afterRender);S.afterRender=null;if(ar)(ar.closest("details")||ar).scrollIntoView({block:"start"});else window.scrollTo(0,vu||0);
  var al=S.afterLine;S.afterLine=null;if(al)showLine(al);var af=S.afterFocus&&document.querySelector(S.afterFocus);S.afterFocus=null;if(af)af.focus({preventScroll:true});});
 document.addEventListener("toggle",function(e){var d=e.target;if(d&&d.getAttribute&&d.getAttribute("data-more")){S.open=S.open||{};S.open[d.getAttribute("data-more")]=d.open;if(d.open)pcSeen(d.getAttribute("data-more"));}},true);
 

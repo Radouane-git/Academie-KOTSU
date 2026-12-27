@@ -57,3 +57,5 @@ Une ligne par décision importante : ce qui a été choisi et pourquoi. Les plus
 | 27/12/2026 | **Durées de conservation appliquées par la base**, à chaque synchro (0.42) ; les souvenirs (livres, sceaux, défis, pliages) restent jusqu'au départ | durées validées par le père le 24/12 ; rien à installer en plus, et rien à penser chaque été |
 | 27/12/2026 | **« Effacer notre famille » exige le mot de passe retapé, vérifié par la base** (0.42) | tous les appareils de la famille partagent le même compte : un téléphone d'enfant ne doit pas pouvoir tout effacer |
 | 27/12/2026 | **Retours privés donnés contre le code parent, vérifié par la base** (0.43), plutôt que deux comptes parent et enfant | choix du père (piste 3) : vraie protection sans reconnecter tous les appareils |
+| 27/12/2026 | **Alerte de panne envoyée par GitHub Actions**, chaque soir (0.45), plutôt que par le PC | un PC éteint ne peut pas prévenir ; aucun nouveau service, aucune clé secrète, et rien de la famille dans le journal public |
+| 27/12/2026 | **Nom et contact de l'éditeur dans la base** (0.45), pas dans le code | dépôt public ; le nom est montré aux familles, pas aux visiteurs |

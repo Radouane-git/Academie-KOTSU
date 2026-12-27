@@ -748,3 +748,100 @@ grant execute on function public.code_ouvrir(text, boolean), public.code_changer
 
 notify pgrst, 'reload schema';
 commit;
+
+
+-- ============================================================ v0.45.0 : conditions acceptées, qui tient l'Académie, et synchro surveillée
+-- Ce bloc ajoute deux tables et des fonctions ; il ne modifie aucune donnée et peut être relancé sans risque.
+begin;
+
+-- Quelle version des conditions a été acceptée, par quel compte, et quand. Écrit une fois : le site ne peut ni changer ni effacer une ligne,
+-- ni choisir la date. Tout part avec la famille.
+create table if not exists public.acceptations (
+  family_id uuid not null default public.current_family() references public.families (id) on delete cascade,
+  user_id uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  version date not null,
+  at timestamptz not null default now(),
+  primary key (user_id, version)
+);
+create index if not exists acceptations_family_idx on public.acceptations (family_id);
+alter table public.acceptations enable row level security;
+drop policy if exists "cloison famille" on public.acceptations;
+create policy "cloison famille" on public.acceptations as restrictive for all to authenticated
+  using (family_id = (select public.current_family())) with check (family_id = (select public.current_family()));
+drop policy if exists "famille acceptations" on public.acceptations;
+create policy "famille acceptations" on public.acceptations for all to authenticated
+  using (true) with check (user_id = (select auth.uid()));
+revoke all on public.acceptations from anon, authenticated;
+grant select on public.acceptations to authenticated;
+grant insert (version) on public.acceptations to authenticated;
+grant all on public.acceptations to service_role;
+
+-- Qui tient l'Académie : une seule ligne, remplie ici et jamais dans le code (dépôt public). Le site ne lit pas la table, seulement editeur().
+create table if not exists public.editeur (
+  seul boolean primary key default true check (seul),
+  nom text,
+  contact text,
+  updated_at timestamptz not null default now()
+);
+alter table public.editeur enable row level security;
+revoke all on public.editeur from anon, authenticated;
+
+-- SQL Editor :  select public.editeur_regler('Prénom Nom', 'adresse e-mail de contact');          à relancer pour corriger
+create or replace function public.editeur_regler(p_nom text, p_contact text) returns text
+language plpgsql security definer set search_path = '' as $$
+begin
+  if coalesce(trim(p_contact), '') <> '' and trim(p_contact) !~ '^[^@\s<>"]+@[^@\s<>"]+\.[^@\s<>"]+$' then
+    raise exception 'L''adresse e-mail « % » semble fausse.', p_contact;
+  end if;
+  insert into public.editeur (nom, contact) values (nullif(trim(p_nom), ''), nullif(trim(p_contact), ''))
+    on conflict (seul) do update set nom = excluded.nom, contact = excluded.contact, updated_at = now();
+  return 'Enregistré. Le nom est montré aux familles seulement ; l''adresse e-mail, à tout visiteur.';
+end $$;
+
+-- Tout visiteur : l'adresse de contact. Le nom : une famille connectée, ou une personne qui a un code d'invitation encore valable.
+create or replace function public.editeur(p_code text default null) returns jsonb
+language sql stable security definer set search_path = '' as $$
+  select jsonb_strip_nulls(jsonb_build_object('contact', e.contact, 'nom',
+    case when public.current_family() is not null
+           or exists (select 1 from public.invitations i where i.code_hash = public.code_hash(p_code) and i.used_at is null and i.expires_at > now())
+         then e.nom end))
+  from public.editeur e
+$$;
+revoke all on function public.editeur_regler(text, text), public.editeur(text) from public, anon, authenticated, service_role;
+grant execute on function public.editeur(text) to anon, authenticated;
+
+-- Création du compte : comme avant (v0.37.0), et la version des conditions cochée sur l'écran est gardée avec le compte.
+-- Une appli pas encore à jour ne l'envoie pas : le compte se crée quand même, et l'accord est demandé dans l'espace Parents.
+create or replace function public.new_account() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare f uuid; v date;
+begin
+  update public.invitations set used_at = now(), used_by = new.id
+    where code_hash = public.code_hash(new.raw_user_meta_data ->> 'invitation') and used_at is null and expires_at > now()
+    returning family_id into f;
+  if f is null then raise exception 'Code d''invitation absent, faux, expiré ou déjà utilisé.'; end if;
+  insert into public.family_members (user_id, family_id) values (new.id, f);
+  begin
+    v := (new.raw_user_meta_data ->> 'conditions')::date;
+  exception when others then v := null;
+  end;
+  if v is not null then insert into public.acceptations (family_id, user_id, version) values (f, new.id, v); end if;
+  return new;
+end $$;
+revoke all on function public.new_account() from public, anon, authenticated, service_role;
+
+-- Chaque soir, GitHub demande si la synchro marche (.github/workflows/veille.yml) et envoie un e-mail si ce n'est pas le cas. Il n'a que la
+-- clé publique du site : cette fonction répond deux choses seulement, sans famille, sans message ni devoir.
+--   etat   : ok, mfa ou error, au dernier passage        heures : temps écoulé depuis la dernière synchro réussie (vide : jamais)
+create or replace function public.etat_synchro() returns jsonb
+language sql stable security definer set search_path = '' as $$
+  select jsonb_build_object(
+    'etat', (select l.status from public.sync_log l join public.families f on f.id = l.family_id where f.ent and not f.demo order by l.ran_at desc limit 1),
+    'heures', (select floor(extract(epoch from now() - max(l.ran_at)) / 3600) from public.sync_log l join public.families f on f.id = l.family_id
+               where f.ent and not f.demo and l.status = 'ok'))
+$$;
+revoke all on function public.etat_synchro() from public, anon, authenticated, service_role;
+grant execute on function public.etat_synchro() to anon, authenticated;
+
+notify pgrst, 'reload schema';
+commit;
