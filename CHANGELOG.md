@@ -8,6 +8,7 @@ Numérotation : `MAJEUR.MINEUR.CORRECTIF` (ex. 0.2.1).
 ## Prochaine version
 
 - Fenêtre « Relier Pronote » (PC, en ligne dès le 28/12) : le compte de l'élève est accepté en attendant l'accès parent, si le parent **et** l'élève cochent chacun leur accord.
+- « Relier Pronote » montre tout le travail à venir (avant : 8 lignes) et l'emploi du temps ; titres d'évaluations plus propres, « interrogation » reconnue, un contrôle écrit deux fois compté une fois.
 
 ## [0.48.0] – 2026-12-28
 

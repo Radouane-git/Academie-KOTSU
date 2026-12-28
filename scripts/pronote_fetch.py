@@ -60,6 +60,21 @@ def sujet(texte: str, *matiere: str) -> str:
     return t[:1].upper() + t[1:]
 
 
+INTERRO = re.compile(r"\binterrogations?\b", re.I)   # le planificateur connaît « interro », pas « interrogation »
+CHAPITRE = re.compile(r"\bch(?:ap)?\.\s*(?=\d|[IVX]+\b)", re.I)   # « ch. 3 » : le point couperait la phrase au milieu
+
+
+def _titre(texte: str, *matiere: str) -> str:
+    """Le texte d'une évaluation donnée dans les devoirs, sans « Contrôle » ou « Évaluation : » au début ; le reste ne change pas."""
+    if not TETE.match(texte):
+        return texte
+    tete, _, suite = texte.partition("\n")
+    propre = sujet(tete, *matiere)
+    if not propre:
+        return texte if not suite else _evaluation([suite], [tete], *matiere) if not sujet(suite, *matiere) else (("DS : " if GROS.search(tete) else "") + suite.strip())
+    return ("DS : " if GROS.search(tete) and not GROS.search(propre) else "") + propre + ("\n" + suite if suite else "")
+
+
 def _evaluation(textes: list[str], indices: list[str], *matiere: str) -> str:
     """Le premier texte qui dit sur quoi porte l'évaluation. indices : catégorie et statut du cours, qui disent seulement si c'est un DS.
     « DS : » reste devant, car un DS a une séance de préparation en plus."""
@@ -85,6 +100,24 @@ def _h(d) -> str:
     return f"{d.hour}h{d.minute:02d}"
 
 
+def _une_par_jour(devoirs: list[dict]) -> list[dict]:
+    """Deux lignes pour la même évaluation (même matière, même jour) : une seule préparation, et aucun texte perdu."""
+    out, evals = [], {}
+    for d in devoirs:
+        k = (d["due"], d["subject"])
+        if d["eval"] and k in evals:
+            a = evals[k]
+            if a["text"].endswith(SANS_SUJET):
+                a["text"] = ("DS : " if GROS.search(a["text"]) and not GROS.search(d["text"]) else "") + d["text"]
+            elif not d["text"].endswith(SANS_SUJET):
+                a["text"] = (a["text"] + "\n" + d["text"])[:600]
+            continue
+        if d["eval"]:
+            evals[k] = d
+        out.append(d)
+    return out
+
+
 def normaliser(lessons: list, homework: list) -> dict:
     """Cours et devoirs de pronotepy -> {"homework": [...], "schedule": [...]}, le format d'ed_fetch."""
     visibles = {}   # à la même heure, Pronote montre le cours au plus grand numéro (remplacement, changement de salle)
@@ -104,11 +137,12 @@ def normaliser(lessons: list, homework: list) -> dict:
     devoirs, vus = [], set()
     for h in homework:
         brut, subj = _matiere(h)
-        text = strip_html(_attr(h, "description", ""))
+        text = CHAPITRE.sub("chapitre ", strip_html(_attr(h, "description", "")))
         due = h.date.isoformat()
         d = {"due": due, "subject": subj, "text": (text or f"Devoir de {subj} (détail sur Pronote)")[:600], "eval": False}
-        if text and planner.classify(d) == "eval" and not planner.is_cancel_note(d) and not sujet(text, brut, subj):
-            d.update(text=_evaluation([text], [], brut, subj), eval=True)   # « Évaluation de Éducation musicale » et rien d'autre
+        if text and (planner.classify(d) == "eval" or INTERRO.search(text)) and not planner.is_cancel_note(d):
+            # « Évaluation de Éducation musicale » et rien d'autre : sujet à trouver ailleurs ; sinon le texte du professeur, sans son en-tête
+            d.update(text=(_titre(text, brut, subj) if sujet(text, brut, subj) else _evaluation([text], [], brut, subj))[:600], eval=True)
         k = (due, subj, d["text"][:80])
         if k not in vus:
             vus.add(k)
@@ -139,7 +173,7 @@ def normaliser(lessons: list, homework: list) -> dict:
             devoirs.remove(reviser[0])   # « Réviser le chapitre 3 » pour ce jour-là : c'est le sujet, pas un devoir de plus
             textes = [reviser[0]["text"]]
         devoirs.append({"due": due, "subject": subj, "text": _evaluation(textes, indices, brut, subj), "eval": True})
-    return {"homework": sorted(devoirs, key=lambda d: d["due"]), "schedule": schedule}
+    return {"homework": sorted(_une_par_jour(devoirs), key=lambda d: d["due"]), "schedule": schedule}
 
 
 # ---------------------------------------------------------------- la clé de Pronote, chiffrée sur ce PC

@@ -52,7 +52,7 @@ class ParentClient:
         def c(t, mat, test, titre, ann=False): return O(start=h(d, t), end=h(d, t + 1), subject=O(name=mat), test=test, canceled=ann, num=0, content=O(title=titre, description=None, category=None))
         return [c(8, "ED.MUSICALE", True, "Évaluation de Éducation musicale"), c(9, "MATHEMATIQUES", True, "Contrôle : <b>les fractions</b>"), c(10, "SVT", False, None, True)] if s.qui is s.premier else []
     def homework(s, a, b):
-        return [O(date=datetime.date.today() + datetime.timedelta(days=2), subject=O(name="FRANCAIS"), description="Lire <img src=x onerror=alert(1)> le chapitre 2")] if s.qui is s.premier else []
+        return [O(date=datetime.date.today() + datetime.timedelta(days=9 + i), subject=O(name="ANGLAIS"), description="Exercice %d" % i) for i in range(9)] * (s.qui.name == "EXEMPLE Seul") + [O(date=datetime.date.today() + datetime.timedelta(days=2), subject=O(name="FRANCAIS"), description="Lire <img src=x onerror=alert(1)> le chapitre 2")] if s.qui is s.premier else []
 class Client(ParentClient):
     def __init__(s, n): s.n = n; s.info = O(name="EXEMPLE Seul"); s.qui = s.premier = s.info
     @classmethod
@@ -120,6 +120,7 @@ async def run():
             t = await pg.inner_text("#enf")
             ok("Les deux enfants, et les bons titres", "EXEMPLE Zoé" in t and "EXEMPLE Tom" in t and "Évaluation – Maths : Les fractions" in t and "Éducation musicale : sujet pas encore indiqué" in t and "3 cours lus (annulés : 1) · 1 devoir · 2 évaluations" in t, t)
             ok("Un devoir piégé reste du texte", await pg.locator("#enf img").count() == 0)
+            ok("Emploi du temps : heures, matière, cours annulé", "8h00 – 9h00 · Éducation musicale" in t and "10h00 – 11h00 · SVT · ANNULÉ" in t, t)
             r = await pg.inner_text("#rap"); ok("Compte rendu : des nombres seulement", "Enfant 1 : 3 cours, 1 annulés, 1 devoirs, 2 évaluations dont 1 sans sujet" in r and not any(x in r for x in ("EXEMPLE", "Maths", "fractions", "http")), r)
             await pg.click("#cop"); await pg.wait_for_timeout(200); ok("Compte rendu copié", await pg.evaluate("navigator.clipboard.readText()") == r)
             brut = (maison / "pronote.bin").read_bytes(); ok("Clé chiffrée sur le disque", b"secret-nom" not in brut and b"cle1" not in brut and coffre()["cle"]["password"] == "cle1" and coffre()["mode"] == "essai")
@@ -141,6 +142,7 @@ async def run():
             m = await relie("1234"); ok("Case élève avec un QR code parent : refusé", "compte élève" in m and len(appels()) == n, m)
             await pg.screenshot(path=str(pathlib.Path(tempfile.gettempdir()) / "pronote-3.png"), full_page=True)
             m = await relie("1234", el); ok("Compte élève, les deux accords : relié", "C'est fait" in m and "EXEMPLE Seul" in await pg.inner_text("#enf") and coffre()["eleve"] is True, m)
+            t = await pg.inner_text("#enf"); ok("Plus de 8 devoirs : tous affichés", all(f"Anglais : Exercice {i}" in t for i in range(9)), t)
             await pg.click("#re"); await pg.wait_for_timeout(500); ok("Relecture : toujours en compte élève", appels()[-1] == ["eleve", "cle1"], appels()[-1])
             await pg.click("#eff"); await pg.click("#eff"); await pg.wait_for_timeout(300)
             await pg.set_viewport_size({"width": 390, "height": 800}); ok("Rien ne dépasse, aucune erreur", await pg.evaluate("document.documentElement.scrollWidth<=innerWidth") and not errs, errs)

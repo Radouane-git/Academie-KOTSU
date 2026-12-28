@@ -62,11 +62,20 @@ def main():
     ok("Contenu illisible : la lecture continue", un(casse=True) == V)
     ok("Deux heures de suite : une seule évaluation", len(ev([cours(J, "08:00", MUS, True), cours(J, "09:00", MUS, True)])) == 1)
     ok("Cours annulé : pas d'évaluation", ev([cours(J, "08:00", MUS, True, annule=True)]) == [])
-    ok("Déjà dans les devoirs : comptée une fois, texte du professeur gardé", un(dev=[devoir(J, MUS, "Évaluation sur les percussions")]) == "Évaluation sur les percussions")
+    ok("Déjà dans les devoirs : comptée une fois, sans répéter « Évaluation »", un(dev=[devoir(J, MUS, "Évaluation sur les percussions")]) == "Les percussions")
     ok("Devoir sans sujet, contenu du cours avec : complété", un("Les percussions", dev=[devoir(J, MUS, "Évaluation de Éducation musicale")]) == "Les percussions")
     ok("« Réviser le chapitre 3 » : c'est le sujet, pas un devoir de plus", un(dev=[devoir(J, MUS, "Réviser le chapitre 3")]) == "Réviser le chapitre 3", un(dev=[devoir(J, MUS, "Réviser le chapitre 3")]))
     x = ev([cours(J, "08:00", MUS, True, "Les percussions")], [devoir(J, MUS, "Apprendre la chanson"), devoir(J, "MATHEMATIQUES", "Ex 3 p. 20")])
     ok("Autres devoirs du jour : rien de perdu", len(x) == 3 and {d["text"] for d in x} == {"Les percussions", "Apprendre la chanson", "Ex 3 p. 20"}, x)
+    # défauts vus au premier essai réel (28/12), textes inventés
+    seul = lambda *t: [(d["subject"], d["text"], d["eval"]) for d in ev([], [devoir(J, "SES", x) for x in t])]
+    ok("« Contrôle » en tête et « ch. 2 »", seul("Contrôle Connaître le I) du ch. 2 et les définitions. Prendre sa calculatrice") == [("SES", "Connaître le I) du chapitre 2 et les définitions. Prendre sa calculatrice", True)], seul("Contrôle Connaître le I) du ch. 2 et les définitions. Prendre sa calculatrice"))
+    ok("« Evaluation : » devant un titre entre guillemets", seul('Evaluation : "Le marché" et "Les prix"') == [("SES", '"Le marché" et "Les prix"', True)], seul('Evaluation : "Le marché" et "Les prix"'))
+    ok("Deux lignes pour un contrôle, dont une sans sujet : une seule", seul("Evaluation", "Contrôle Connaître le marché") == [("SES", "Connaître le marché", True)] == seul("Contrôle Connaître le marché", "Evaluation"), seul("Evaluation", "Contrôle Connaître le marché"))
+    x = seul("Refaire les exercices en vue d'une interrogation écrite", "Relire le cours en vue de l'interrogation")
+    ok("« Interrogation » : une évaluation, une préparation, les deux textes gardés", len(x) == 1 and x[0][2] and x[0][1].split("\n") == ["Refaire les exercices en vue d'une interrogation écrite", "Relire le cours en vue de l'interrogation"], x)
+    ok("DS en tête : dit, et le sujet gardé", seul("DS sur le marché\nApporter une copie") == [("SES", "DS : Le marché\nApporter une copie", True)], seul("DS sur le marché\nApporter une copie"))
+    ok("Devoirs ordinaires du même jour : jamais regroupés", len(seul("Ex 1 p. 20", "Ex 2 p. 21")) == 2)
     h = ev([], [devoir(J, MUS, "Évaluation de Éducation musicale")])[0]
     ok("Même défaut dans un simple devoir : corrigé", h["text"] == V and h["eval"], h)
     s = pf.normaliser([cours(J, "08:00", "MATHEMATIQUES", num=1, annule=True), cours(J, "08:00", "SVT", num=2)], [])["schedule"]

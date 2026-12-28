@@ -45,17 +45,27 @@ def lire_image(data_url: str) -> str:
     raise pf.Refus("Aucun QR code lisible dans cette capture. Prenez-le en entier, avec un peu de blanc autour.")
 
 
+def jour(d: str) -> str:
+    return planner.jour_fr(date.fromisoformat(d)) + " " + planner.MOIS[int(d[5:7]) - 1]
+
+
 def resume(d: dict) -> list[dict]:
-    """Ce qui est montré au parent : quelques nombres et les prochaines lignes."""
+    """Ce qui est montré à la famille : quelques nombres, tout le travail à venir et les prochains jours de cours."""
     ici, out = date.today().isoformat(), []
     for s in d["students"]:
         for h in s["homework"]:
             h["genre"] = planner.classify(h)
+        cours = {}
+        for c in s["schedule"]:
+            if c["date"] >= ici:
+                cours.setdefault(c["date"], []).append(c)
         futurs = [h for h in s["homework"] if h["due"] >= ici]
         out.append({"nom": s["name"], "cours": len(s["schedule"]), "annules": sum(1 for c in s["schedule"] if c.get("cancelled")),
                     "devoirs": sum(1 for h in s["homework"] if h["genre"] != "eval"), "evals": sum(1 for h in s["homework"] if h["genre"] == "eval"),
-                    "lignes": [{"j": planner.jour_fr(date.fromisoformat(h["due"])) + " " + planner.MOIS[int(h["due"][5:7]) - 1],
-                                "t": ("Évaluation – " if h["genre"] == "eval" else "") + h["subject"] + " : " + planner.short_text(h["text"], 90)} for h in futurs[:8]]})
+                    "lignes": [{"j": jour(h["due"]),
+                                "t": ("Évaluation – " if h["genre"] == "eval" else "") + h["subject"] + " : " + planner.short_text(h["text"], 90)} for h in futurs],
+                    "jours": [{"j": jour(k), "c": [c["start"] + (" – " + c["end"] if c.get("end") else "") + " · " + c["subject"] + (" · salle " + c["room"] if c.get("room") else "")
+                                                   + (" · ANNULÉ" if c.get("cancelled") else "") for c in v]} for k, v in cours.items()]})
     return out
 
 
@@ -132,7 +142,7 @@ main{max-width:680px;margin:auto;padding:24px 16px 48px}h1{font:800 28px/1.2 U,s
 p{margin:6px 0}button{font:700 17px A,sans-serif;min-height:48px;padding:10px 20px;border-radius:14px;border:2px solid #0D3B45;background:#0D3B45;color:#fff;cursor:pointer}button.s{background:#fff;color:#0D3B45}button:disabled{opacity:.5;cursor:default}
 :focus-visible{outline:3px solid #B83E25;outline-offset:2px}#zone{display:block;width:100%;border:2px dashed #0E5E6F;border-radius:14px;padding:18px;text-align:center;min-height:90px;background:#F6F8F8;color:#0D3B45}#zone img{max-width:180px;max-height:180px;display:block;margin:8px auto 0}
 label{display:block;margin:10px 0}input[type=text],input[type=password]{font:700 20px A;min-height:48px;width:170px;padding:8px 12px;border:2px solid #0D3B45;border-radius:12px;display:block;margin-top:4px}label.c{display:flex;gap:12px;align-items:flex-start}label.c input{width:24px;height:24px;flex:none;margin:2px 0}
-#msg{border-left:6px solid #B83E25;background:#FFF3F0;border-radius:12px;padding:12px 16px}#msg.ok{border-color:#0E5E6F;background:#E8F3F3}#msg:empty{display:none}.n{color:#48656B}ul{padding-left:20px;margin:8px 0}li{margin:4px 0}.b{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}[hidden]{display:none!important}
+#msg{border-left:6px solid #B83E25;background:#FFF3F0;border-radius:12px;padding:12px 16px}#msg.ok{border-color:#0E5E6F;background:#E8F3F3}#msg:empty{display:none}.n{color:#48656B}ul{padding-left:20px;margin:8px 0}li{margin:4px 0}h3{font:700 16px A;margin:16px 0 4px}.x{color:#B83E25}summary{cursor:pointer;min-height:44px;padding:10px 0;font-weight:700}.b{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}[hidden]{display:none!important}
 </style></head><body><header>KOTSU</header><main><h1>Relier Pronote</h1><p>Un essai de 30 jours. Tout reste sur cet ordinateur : rien n'est envoyé dans KOTSU.</p><p id="msg" role="alert"></p>
 <div id="non" hidden>
 <section><h2>1. Affichez votre QR code</h2><p>Dans un autre onglet, ouvrez Pronote comme d'habitude, par l'ENT. En haut, à côté de votre nom, cliquez sur le petit QR code. Choisissez un code à 4 chiffres : un grand QR code s'affiche.</p></section>
@@ -150,7 +160,7 @@ const K="__CLE__",$=i=>document.getElementById(i);let img="",sur=0;
 const dit=(t,ok)=>{$("msg").textContent=t||"";$("msg").className=ok?"ok":"";if(t)$("msg").scrollIntoView({block:"center"})};
 const s_=(n,a,b)=>n+" "+(n>1?b:a);
 const el=(t,x)=>{const e=document.createElement(t);e.textContent=x;return e};
-function montre(d){$("non").hidden=d.relie;$("oui").hidden=!d.relie;$("info").textContent="Essai jusqu'au "+d.fin+". Connexions encore possibles aujourd'hui : "+d.reste+".";$("re").disabled=d.reste<1;$("rap").textContent=d.rapport;$("enf").replaceChildren(...d.enfants.map(e=>{const s=document.createElement("section"),u=document.createElement("ul");s.append(el("h2",e.nom),el("p",s_(e.cours,"cours lu","cours lus")+(e.annules?" (annulés : "+e.annules+")":"")+" · "+s_(e.devoirs,"devoir","devoirs")+" · "+s_(e.evals,"évaluation","évaluations")));e.lignes.forEach(l=>{const li=el("li","");li.append(el("b",l.j),document.createTextNode(" · "+l.t));u.append(li)});s.append(e.lignes.length?u:el("p","Aucun devoir à venir pour l'instant."));return s}));if(d.dit)dit(d.dit,true)}
+function montre(d){$("non").hidden=d.relie;$("oui").hidden=!d.relie;$("info").textContent="Essai jusqu'au "+d.fin+". Connexions encore possibles aujourd'hui : "+d.reste+".";$("re").disabled=d.reste<1;$("rap").textContent=d.rapport;$("enf").replaceChildren(...d.enfants.map(e=>{const s=document.createElement("section"),u=document.createElement("ul");s.append(el("h2",e.nom),el("p",s_(e.cours,"cours lu","cours lus")+(e.annules?" (annulés : "+e.annules+")":"")+" · "+s_(e.devoirs,"devoir","devoirs")+" · "+s_(e.evals,"évaluation","évaluations")));e.lignes.forEach(l=>{const li=el("li","");li.append(el("b",l.j),document.createTextNode(" · "+l.t));u.append(li)});s.append(el("h3","À rendre"),e.lignes.length?u:el("p","Aucun devoir à venir pour l'instant."),el("h3","Emploi du temps"));const js=e.jours.map(j=>{const b=el("div",""),l=el("ul","");b.append(el("b",j.j));j.c.forEach(c=>{const li=el("li",c);if(/ANNULÉ$/.test(c))li.className="x";l.append(li)});b.append(l);return b});s.append(...(js.length?js.slice(0,5):[el("p","Aucun cours à venir.")]));if(js.length>5){const p=document.createElement("details");p.append(el("summary","Voir les jours suivants ("+(js.length-5)+")"),...js.slice(5));s.append(p)}return s}));if(d.dit)dit(d.dit,true)}
 async function va(p,q,b){if(b){b.disabled=true;b.dataset.t=b.textContent;b.textContent="Un instant…"}dit("");try{const r=await fetch(p,{method:"POST",headers:{"Content-Type":"application/json","X-Kotsu":K},body:JSON.stringify(q||{})}),d=await r.json();if(b){b.disabled=false;b.textContent=b.dataset.t}if(d.erreur){if(d.etat)montre(d.etat);dit(d.erreur)}else montre(d);return !d.erreur}catch(e){if(b){b.disabled=false;b.textContent=b.dataset.t}dit("Le programme est arrêté. Relancez « Relier Pronote » depuis le bureau.")}}
 function image(f){if(!f||!/^image\\//.test(f.type))return;const r=new FileReader;r.onload=()=>{img=r.result;const i=new Image;i.src=img;i.alt="Votre capture";$("zone").replaceChildren("Capture reçue",i)};r.readAsDataURL(f)}
 addEventListener("paste",e=>{const x=[...e.clipboardData.items].find(i=>i.type.startsWith("image/"));if(x){e.preventDefault();image(x.getAsFile())}});
