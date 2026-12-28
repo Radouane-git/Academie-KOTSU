@@ -73,7 +73,9 @@ def main():
     ok("« Evaluation : » devant un titre entre guillemets", seul('Evaluation : "Le marché" et "Les prix"') == [("SES", '"Le marché" et "Les prix"', True)], seul('Evaluation : "Le marché" et "Les prix"'))
     ok("Deux lignes pour un contrôle, dont une sans sujet : une seule", seul("Evaluation", "Contrôle Connaître le marché") == [("SES", "Connaître le marché", True)] == seul("Contrôle Connaître le marché", "Evaluation"), seul("Evaluation", "Contrôle Connaître le marché"))
     x = seul("Refaire les exercices en vue d'une interrogation écrite", "Relire le cours en vue de l'interrogation")
-    ok("« Interrogation » : une évaluation, une préparation, les deux textes gardés", len(x) == 1 and x[0][2] and x[0][1].split("\n") == ["Refaire les exercices en vue d'une interrogation écrite", "Relire le cours en vue de l'interrogation"], x)
+    ok("« Interrogation » : une évaluation ; le deuxième travail du jour reste un devoir", x == [("SES", "Refaire les exercices en vue d'une interrogation écrite", True), ("SES", "Relire le cours en vue de l'interrogation", False)], x)
+    x = [(d["due"], d["text"], d["eval"]) for d in ev([cours("2027-01-19", "08:00", "SES", True)], [devoir(J, "SES", "Apprendre la leçon : interrogation mardi")])]
+    ok("Interrogation annoncée pour un autre cours, marqué lui aussi : une seule évaluation", x == [(J, "Apprendre la leçon : interrogation mardi", False), ("2027-01-19", "Apprendre la leçon : interrogation mardi", True)], x)
     ok("DS en tête : dit, et le sujet gardé", seul("DS sur le marché\nApporter une copie") == [("SES", "DS : Le marché\nApporter une copie", True)], seul("DS sur le marché\nApporter une copie"))
     ok("Devoirs ordinaires du même jour : jamais regroupés", len(seul("Ex 1 p. 20", "Ex 2 p. 21")) == 2)
     h = ev([], [devoir(J, MUS, "Évaluation de Éducation musicale")])[0]

@@ -348,6 +348,53 @@ def is_cancel_note(h: dict) -> bool:
     return bool(CANCEL_RE.search(h.get("text") or ""))
 
 
+INTERRO_RE = re.compile(r"(?<!point d')(?<!point d’)(?<!points d')(?<!points d’)\binterrogations?\b", re.I)   # pas le « point d'interrogation »
+# elle a déjà eu lieu, ou n'aura pas lieu : « correction de l'interrogation », « faire signer l'interrogation », « pas d'interrogation »
+_LIEN = r"(?:\s+(?:de|du|des|à|la|le|les|cette|ces|votre|vos|ton|ta|sa|son|une|dernière|d['’]|l['’]))*\s*(?:d['’]|l['’])?\s*"
+INTERRO_NON_RE = re.compile(r"\b(?:correction|corrig[ée]e?s?|corriger|signer|refaire|rendre|reprendre|suite|après|pas|plus|sans)" + _LIEN + r"interrogations?\b"
+                            r"|\binterrogations?\b[^.\n]{0,25}\b(?:report|annul|supprim|rendue|corrig)", re.I)
+_JOUR = r"\b(lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)\b"
+_DATE = r"\b(\d{1,2})(?:er)?\s*(?:/\s*(\d{1,2})\b|\s(janvier|février|mars|avril|mai|juin|juillet|août|septembre|octobre|novembre|décembre)\b)"
+
+
+def jour_interro(text: str, due: date) -> date:
+    """Le jour de l'interrogation : celui écrit dans la même phrase (« interrogation vendredi », « le 8 janvier »), sinon le jour du devoir.
+    Une date passée, ou à plus de trois semaines, n'est pas crue."""
+    phrase = next((p for p in re.split(r"[.!?;\n]\s", text) if INTERRO_RE.search(p)), text)
+    x = re.search(_DATE, phrase, re.I)
+    if x:
+        mois = int(x[2]) if x[2] else MOIS.index(x[3].lower()) + 1
+        for an in (due.year, due.year + 1):
+            try:
+                d = date(an, mois, int(x[1]))
+            except ValueError:
+                break
+            if due <= d <= due + timedelta(days=21):
+                return d
+        return due
+    j = re.search(_JOUR, phrase, re.I)
+    return due + timedelta(days=([n.lower() for n in JOURS].index(j[1].lower()) - due.weekday()) % 7) if j else due
+
+
+def interrogations(homework: list[dict]) -> list[dict]:
+    """Une interrogation écrite dans les devoirs se prépare comme une évaluation, même si le professeur n'a pas coché la case (0.49.0).
+    Annoncée pour un autre jour : le devoir reste à son jour, et l'interrogation est préparée pour le sien.
+    Une seule préparation par matière et par jour ; un autre devoir pour ce jour-là reste un devoir."""
+    out = [dict(h) for h in homework]
+    pris = {(h["due"], h.get("subject") or "") for h in out if classify(h) == "eval"}
+    trouvees = [(h, jour_interro(h["text"], date.fromisoformat(h["due"])).isoformat()) for h in out
+                if classify(h) != "eval" and not is_cancel_note(h) and INTERRO_RE.search(h["text"]) and not INTERRO_NON_RE.search(h["text"])]
+    for h, d in sorted(trouvees, key=lambda x: x[1] != x[0]["due"]):   # d'abord le devoir donné pour le jour même : son texte est le plus précis
+        if (d, h.get("subject") or "") in pris:
+            continue
+        pris.add((d, h.get("subject") or ""))
+        if d == h["due"]:
+            h["eval"] = True
+        else:
+            out.append(dict(h, due=d, eval=True))
+    return out
+
+
 def apply_cancellations(schedule: list[dict], homework: list[dict], manual: list[dict]) -> list[dict]:
     """Marque les cours annulés : annoncés par le professeur dans les devoirs, ou saisis sur le site."""
     out = [dict(c) for c in schedule]
@@ -365,10 +412,11 @@ def apply_cancellations(schedule: list[dict], homework: list[dict], manual: list
 
 def build_week(cfg: dict, monday: date, data_by_child: dict, extras: list[dict],
                prev_week: dict | None = None, today: date | None = None, frozen: dict | None = None,
-               cancellations: list[dict] | None = None, off: dict | None = None) -> dict:
+               cancellations: list[dict] | None = None, off: dict | None = None, coches: set[str] | None = None) -> dict:
     """prev_week : semaine précédente (pour repérer les doublons) ;
     frozen : version actuelle de cette semaine, dont on garde les jours déjà passés ;
-    off : jours sans cours {"AAAA-MM-JJ": {"k": "vac"|"ferie", "l": nom, "rentree": jour de reprise}} (calendrier.py)."""
+    off : jours sans cours {"AAAA-MM-JJ": {"k": "vac"|"ferie", "l": nom, "rentree": jour de reprise}} (calendrier.py) ;
+    coches : identifiants des missions cochées ces derniers jours (0.49.0) ; None = inconnues, une mission peut alors revenir."""
     off = off or {}
     today = today or date.today()
     week_days = [monday + timedelta(days=i) for i in range(7)]
@@ -396,6 +444,7 @@ def build_week(cfg: dict, monday: date, data_by_child: dict, extras: list[dict],
         ci = child.get("_rang", ci)   # place dans la famille : archiver un enfant ne change pas les corvées des autres (0.35)
         child = dict(child, sibling_name=names.get(child.get("sibling")))
         data = data_by_child.get(cid, {"homework": [], "schedule": []})
+        data = dict(data, homework=interrogations(data.get("homework") or []))
         same = {cid, child.get("ed_same_as")} | {c["id"] for c in cfg["children"] if c.get("ed_same_as") == cid}
         manual = [x for x in (cancellations or []) if x.get("child") in same or x.get("child") == "tous"]
         extra_hw = [{"due": e["due"], "subject": e.get("subject") or "", "text": e["text"], "eval": e.get("kind") == "rev", "kind": e.get("kind"), "extra": True, "xid": e.get("id")}
@@ -416,6 +465,13 @@ def build_week(cfg: dict, monday: date, data_by_child: dict, extras: list[dict],
         if prev_week:
             for dk, bl in ((prev_week.get("children", {}).get(cid, {}) or {}).get("blocks", {}) or {}).items():
                 past_labels.update(norm_label(b.get("l", "")) for b in bl)
+        # missions déjà cochées, reconnues par leur titre et leur échéance (« Éval vendredi 15 », « Pour mardi 5 ») -> leur jour (0.49.0)
+        faites = {}
+        for sem in (prev_week, frozen):
+            for dk, bl in (((sem or {}).get("children", {}).get(cid, {}) or {}).get("blocks", {}) or {}).items():
+                for b in bl:
+                    if b.get("id") and b["id"] in (coches or ()):
+                        faites[signature(b)] = max(dk, faites.get(signature(b), ""))
         late = []
         rec_tasks, rec_hw = recurring_tasks(child, week_days)
         homework = data.get("homework", []) + extra_hw + rec_hw
@@ -439,6 +495,13 @@ def build_week(cfg: dict, monday: date, data_by_child: dict, extras: list[dict],
         tasks.sort(key=lambda t: (min(t["prefs"]), {"rev": 0, "dev": 1, "app": 2, "lec": 3}.get(t["k"], 4)))
         for t in tasks:
             cands = [p for p in t["prefs"] if p.isoformat() in days and p >= today]
+            # mission ajoutée à la main : toujours à son jour, même si une autre du même nom est déjà faite
+            suivie = t.get("src") and t.get("slot") != "morning" and (t["k"] == "rev" or not t["src"].get("extra"))
+            fait = faites.get(signature(t)) if suivie else None
+            if fait and (fait < today.isoformat() or fait not in days):
+                continue   # faite et cochée : elle ne revient pas un autre soir (A23) ; pas cochée, elle est encore proposée
+            if fait:
+                cands = [date.fromisoformat(fait)]   # cochée aujourd'hui ou en avance : elle reste à sa place
             if not cands and t.get("src") and t.get("slot") != "morning":
                 if norm_label(t["l"]) in past_labels:
                     continue   # déjà prévue un jour passé (semaine figée) : on ne la reprogramme pas
@@ -545,6 +608,11 @@ def build_week(cfg: dict, monday: date, data_by_child: dict, extras: list[dict],
                                       f"À vérifier {'sur ' + ent_nom(child) + ' ' if ent_nom(child) else ''}(copier-coller du professeur ?) : " + " ; ".join(dup[:4])])
     overflow_notes(week, names)
     return week
+
+
+def signature(x: dict) -> tuple:
+    """Ce qui distingue une mission d'une autre qui porte le même titre : son genre et son échéance, écrite au début du détail."""
+    return x.get("k"), norm_label(x.get("l") or ""), (x.get("d") or "").split(".")[0].strip()
 
 
 def off_label(o: dict) -> str:

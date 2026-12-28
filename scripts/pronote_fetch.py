@@ -60,7 +60,6 @@ def sujet(texte: str, *matiere: str) -> str:
     return t[:1].upper() + t[1:]
 
 
-INTERRO = re.compile(r"\binterrogations?\b", re.I)   # le planificateur connaît « interro », pas « interrogation »
 CHAPITRE = re.compile(r"\bch(?:ap)?\.\s*(?=\d|[IVX]+\b)", re.I)   # « ch. 3 » : le point couperait la phrase au milieu
 
 
@@ -140,13 +139,16 @@ def normaliser(lessons: list, homework: list) -> dict:
         text = CHAPITRE.sub("chapitre ", strip_html(_attr(h, "description", "")))
         due = h.date.isoformat()
         d = {"due": due, "subject": subj, "text": (text or f"Devoir de {subj} (détail sur Pronote)")[:600], "eval": False}
-        if text and (planner.classify(d) == "eval" or INTERRO.search(text)) and not planner.is_cancel_note(d):
-            # « Évaluation de Éducation musicale » et rien d'autre : sujet à trouver ailleurs ; sinon le texte du professeur, sans son en-tête
-            d.update(text=(_titre(text, brut, subj) if sujet(text, brut, subj) else _evaluation([text], [], brut, subj))[:600], eval=True)
         k = (due, subj, d["text"][:80])
         if k not in vus:
             vus.add(k)
-            devoirs.append(d)
+            devoirs.append(dict(d, _brut=brut))
+    devoirs = planner.interrogations(devoirs)
+    for d in devoirs:
+        brut, subj, text = d.pop("_brut"), d["subject"], d["text"]
+        if planner.classify(d) == "eval" and not planner.is_cancel_note(d) and text != f"Devoir de {subj} (détail sur Pronote)":
+            # « Évaluation de Éducation musicale » et rien d'autre : sujet à trouver ailleurs ; sinon le texte du professeur, sans son en-tête
+            d.update(text=(_titre(text, brut, subj) if sujet(text, brut, subj) else _evaluation([text], [], brut, subj))[:600], eval=True)
 
     # une évaluation peut n'être qu'un repère posé sur un cours : son sujet est dans le contenu du cours, ou dans un devoir du même jour
     faits = set()

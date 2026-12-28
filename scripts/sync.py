@@ -484,6 +484,12 @@ def synchro_famille(db: Supa, acces: set[str] | frozenset[str] = frozenset({"ed"
         cancellations, annul_ko = [], True
         print(f"Cours annulés non lus ({type(e).__name__}) : bloc SQL v0.37.1 à lancer ?")
 
+    try:   # missions cochées récemment : une révision faite ne revient pas le lendemain (0.49.0). Les plus récentes d'abord : la base rend 1 000 lignes au plus
+        coches = {r["id"] for r in db.get("checks", f"select=id&updated_at=gte.{(today - timedelta(days=16)).isoformat()}&order=updated_at.desc")}
+    except Exception as e:  # noqa: BLE001 : le planning se fait quand même
+        coches = None
+        print(f"Coches non lues ({type(e).__name__}).")
+
     interactive = "ed" in acces and _console_visible()   # une seule famille pose des questions dans la fenêtre
     data_by_child, unmatched, introuvables = {}, 0, []
     if demo:
@@ -589,7 +595,7 @@ def synchro_famille(db: Supa, acces: set[str] | frozenset[str] = frozenset({"ed"
         prev = existing.get((wk - timedelta(days=7)).isoformat())
         week = planner.build_week(cfg, wk, data_by_child, extras,
                                   prev_week=prev and prev["data"], today=today,
-                                  frozen=cur and cur["data"], cancellations=cancellations, off=off)
+                                  frozen=cur and cur["data"], cancellations=cancellations, off=off, coches=coches)
         week["calendrier"] = cal_info
         for c in introuvables:
             week["notes"].append([f"{c['name']} : introuvable dans {ENTS[ent_de(c)]}",

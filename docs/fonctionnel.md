@@ -322,6 +322,10 @@ Le planning est recalculé à chaque synchronisation (7h et 18h). Réglages dans
 - Rien n'est jamais placé après les cours le jour de l'échéance (sauf la relecture du matin même).
 - S'il ne reste aucune soirée avant l'échéance, le devoir n'est pas placé et une remarque prévient les parents.
 - Une séance déjà prévue un jour passé n'est pas reprogrammée.
+- **« Interrogation » dans un devoir de l'ENT** (0.49) = évaluation, même sans la case du professeur ; au jour écrit dans la phrase s'il y en a un
+  (trois semaines au plus), sinon à l'échéance. Exclues : correction, à signer, à refaire, reportée, annulée, « point d'interrogation ».
+- **Mission cochée** (0.49) : la synchro lit les coches des 16 derniers jours ; une mission faite (même titre, même échéance) ne revient pas un autre soir.
+  Cochée aujourd'hui ou en avance, elle reste à son jour. Pas cochée, elle est encore proposée tant qu'il reste un jour prévu pour elle.
 - Une évaluation saisie à la main en double d'une évaluation de l'ENT (même matière, même date) est ignorée.
 
 ### 5.5 Cours annulés

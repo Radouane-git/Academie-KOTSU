@@ -5,7 +5,16 @@ Numérotation : `MAJEUR.MINEUR.CORRECTIF` (ex. 0.2.1).
 - **mineur** (0.**2**.0) : une nouveauté (un réglage, un écran, une règle de planning) ;
 - **majeur** (**1**.0.0) : la version jugée stable après plusieurs semaines d'usage réel.
 
-## Prochaine version
+## [0.49.0] – 2026-12-28
+
+**Une interrogation se prépare même si la case n'est pas cochée, et une révision faite ne revient plus.** Aucun bloc SQL. Agit dès la synchro suivante.
+- **« Interrogation » écrite dans un devoir** : préparée comme une évaluation, même si le professeur n'a pas coché la case. Si un autre jour est écrit
+  (« interrogation vendredi », « le 8 janvier »), elle est préparée pour ce jour-là et le devoir reste au sien. Pas comptées : une correction, une interrogation
+  à faire signer, à refaire, reportée ou annulée, et le « point d'interrogation ». Une seule préparation par matière et par jour.
+- **Une mission cochée ne revient plus un autre soir** (A23) : la fiche faite mardi réapparaissait mercredi. Pas cochée, elle est encore proposée le lendemain.
+- Tests : `simulation_interrogations.py` et `simulation_coches.py` (nouveaux).
+
+**Fenêtre « Relier Pronote »** (PC, essai privé), en ligne depuis le 28/12 :
 
 - Fenêtre « Relier Pronote » (PC, en ligne dès le 28/12) : le compte de l'élève est accepté en attendant l'accès parent, si le parent **et** l'élève cochent chacun leur accord.
 - « Relier Pronote » montre tout le travail à venir (avant : 8 lignes) et l'emploi du temps ; titres d'évaluations plus propres, « interrogation » reconnue, un contrôle écrit deux fois compté une fois.
