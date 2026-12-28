@@ -82,6 +82,7 @@ def main():
     ok("Cours remplacé : seul le nouveau est montré", [c["subject"] for c in s] == ["SVT"], s)
     s = pf.normaliser([cours(J, "08:00", "MATHEMATIQUES", annule=True)], [])["schedule"][0]
     ok("Cours annulé : dit « sur Pronote »", s == {"date": J, "start": "8h00", "end": "8h55", "subject": "Maths", "room": "B12", "cancelled": "Annulé sur Pronote"}, s)
+    ok("« Salle musculation » : pas « salle Salle »", pf.normaliser([cours(J, "08:00", "EPS", salle="Salle musculation")], [])["schedule"][0]["room"] == "musculation")
     try:
         pf.fetch("2027-01-01", "2027-01-08"); ok("Sans client : refus", False)
     except pf.PasRelie:

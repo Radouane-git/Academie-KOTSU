@@ -125,7 +125,7 @@ async def run():
             await pg.click("#cop"); await pg.wait_for_timeout(200); ok("Compte rendu copié", await pg.evaluate("navigator.clipboard.readText()") == r)
             brut = (maison / "pronote.bin").read_bytes(); ok("Clé chiffrée sur le disque", b"secret-nom" not in brut and b"cle1" not in brut and coffre()["cle"]["password"] == "cle1" and coffre()["mode"] == "essai")
             await pg.evaluate("scrollTo(0,0)"); await pg.screenshot(path=str(pathlib.Path(tempfile.gettempdir()) / "pronote-2.png"), full_page=True)
-            await pg.reload(); await pg.wait_for_timeout(400); ok("Page rouverte : toujours relié, sans nouvelle connexion", await pg.locator("#oui").is_visible() and len(appels()) == 3)
+            await pg.reload(); await pg.wait_for_timeout(400); ok("Page rouverte : toujours relié, sans nouvelle connexion, date de lecture dite", "Dernière lecture : " in await pg.inner_text("#info") and await pg.locator("#oui").is_visible() and len(appels()) == 3)
             for n in (1, 2):
                 await pg.click("#re"); await pg.wait_for_timeout(500)
                 ok(f"Relecture {n} : la clé précédente sert, la nouvelle est gardée", appels()[-1] == ["cle", f"cle{n}"] and coffre()["cle"]["password"] == f"cle{n + 1}", appels())

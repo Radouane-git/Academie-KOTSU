@@ -72,6 +72,7 @@ def resume(d: dict) -> list[dict]:
 def rapport(d: dict | None, erreur: str = "") -> str:
     """À envoyer pour la mise au point : des nombres, jamais un nom, une matière, un texte ni une adresse."""
     try:
+        pf._pronotepy()   # le dossier des programmes doit être connu, même si rien n'a encore été relu
         from importlib.metadata import version
         v = version("pronotepy")
     except Exception:  # noqa: BLE001
@@ -131,7 +132,7 @@ def agir(chemin: str, q: dict) -> dict:
 def etat(c: dict, d: dict | None) -> dict:
     ok = bool(c.get("cle"))
     fin = date.fromisoformat(c["debut"]) + timedelta(days=pf.DUREE) if ok else None
-    return {"relie": ok, "reste": pf.PAR_JOUR - pf.connexions(), "fin": f"{fin.day} {planner.MOIS[fin.month - 1]}" if fin else "",
+    return {"relie": ok, "reste": pf.PAR_JOUR - pf.connexions(), "lu": time.strftime("%d/%m à %Hh%M", time.localtime(os.path.getmtime(pf._fichier("pronote-essai.json")))) if d else "", "fin": f"{fin.day} {planner.MOIS[fin.month - 1]}" if fin else "",
             "enfants": resume(d) if d else [], "rapport": rapport(d) if d else ""}
 
 
@@ -160,7 +161,7 @@ const K="__CLE__",$=i=>document.getElementById(i);let img="",sur=0;
 const dit=(t,ok)=>{$("msg").textContent=t||"";$("msg").className=ok?"ok":"";if(t)$("msg").scrollIntoView({block:"center"})};
 const s_=(n,a,b)=>n+" "+(n>1?b:a);
 const el=(t,x)=>{const e=document.createElement(t);e.textContent=x;return e};
-function montre(d){$("non").hidden=d.relie;$("oui").hidden=!d.relie;$("info").textContent="Essai jusqu'au "+d.fin+". Connexions encore possibles aujourd'hui : "+d.reste+".";$("re").disabled=d.reste<1;$("rap").textContent=d.rapport;$("enf").replaceChildren(...d.enfants.map(e=>{const s=document.createElement("section"),u=document.createElement("ul");s.append(el("h2",e.nom),el("p",s_(e.cours,"cours lu","cours lus")+(e.annules?" (annulés : "+e.annules+")":"")+" · "+s_(e.devoirs,"devoir","devoirs")+" · "+s_(e.evals,"évaluation","évaluations")));e.lignes.forEach(l=>{const li=el("li","");li.append(el("b",l.j),document.createTextNode(" · "+l.t));u.append(li)});s.append(el("h3","À rendre"),e.lignes.length?u:el("p","Aucun devoir à venir pour l'instant."),el("h3","Emploi du temps"));const js=e.jours.map(j=>{const b=el("div",""),l=el("ul","");b.append(el("b",j.j));j.c.forEach(c=>{const li=el("li",c);if(/ANNULÉ$/.test(c))li.className="x";l.append(li)});b.append(l);return b});s.append(...(js.length?js.slice(0,5):[el("p","Aucun cours à venir.")]));if(js.length>5){const p=document.createElement("details");p.append(el("summary","Voir les jours suivants ("+(js.length-5)+")"),...js.slice(5));s.append(p)}return s}));if(d.dit)dit(d.dit,true)}
+function montre(d){$("non").hidden=d.relie;$("oui").hidden=!d.relie;$("info").textContent=(d.lu?"Dernière lecture : "+d.lu+". ":"")+"Essai jusqu'au "+d.fin+". Connexions encore possibles aujourd'hui : "+d.reste+".";$("re").disabled=d.reste<1;$("rap").textContent=d.rapport;$("enf").replaceChildren(...d.enfants.map(e=>{const s=document.createElement("section"),u=document.createElement("ul");s.append(el("h2",e.nom),el("p",s_(e.cours,"cours lu","cours lus")+(e.annules?" (annulés : "+e.annules+")":"")+" · "+s_(e.devoirs,"devoir","devoirs")+" · "+s_(e.evals,"évaluation","évaluations")));e.lignes.forEach(l=>{const li=el("li","");li.append(el("b",l.j),document.createTextNode(" · "+l.t));u.append(li)});s.append(el("h3","À rendre"),e.lignes.length?u:el("p","Aucun devoir à venir pour l'instant."),el("h3","Emploi du temps"));const js=e.jours.map(j=>{const b=el("div",""),l=el("ul","");b.append(el("b",j.j));j.c.forEach(c=>{const li=el("li",c);if(/ANNULÉ$/.test(c))li.className="x";l.append(li)});b.append(l);return b});s.append(...(js.length?js.slice(0,5):[el("p","Aucun cours à venir.")]));if(js.length>5){const p=document.createElement("details");p.append(el("summary","Voir les jours suivants ("+(js.length-5)+")"),...js.slice(5));s.append(p)}return s}));if(d.dit)dit(d.dit,true)}
 async function va(p,q,b){if(b){b.disabled=true;b.dataset.t=b.textContent;b.textContent="Un instant…"}dit("");try{const r=await fetch(p,{method:"POST",headers:{"Content-Type":"application/json","X-Kotsu":K},body:JSON.stringify(q||{})}),d=await r.json();if(b){b.disabled=false;b.textContent=b.dataset.t}if(d.erreur){if(d.etat)montre(d.etat);dit(d.erreur)}else montre(d);return !d.erreur}catch(e){if(b){b.disabled=false;b.textContent=b.dataset.t}dit("Le programme est arrêté. Relancez « Relier Pronote » depuis le bureau.")}}
 function image(f){if(!f||!/^image\\//.test(f.type))return;const r=new FileReader;r.onload=()=>{img=r.result;const i=new Image;i.src=img;i.alt="Votre capture";$("zone").replaceChildren("Capture reçue",i)};r.readAsDataURL(f)}
 addEventListener("paste",e=>{const x=[...e.clipboardData.items].find(i=>i.type.startsWith("image/"));if(x){e.preventDefault();image(x.getAsFile())}});

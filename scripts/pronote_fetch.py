@@ -129,7 +129,7 @@ def normaliser(lessons: list, homework: list) -> dict:
     for c in sorted(visibles.values(), key=lambda c: c.start):
         row = {"date": c.start.date().isoformat(), "start": _h(c.start), "end": _h(c.end) if _attr(c, "end") else None, "subject": _matiere(c)[1]}
         if _attr(c, "classroom"):
-            row["room"] = str(c.classroom).strip()[:30]
+            row["room"] = re.sub(r"^salle\s+", "", str(c.classroom).strip(), flags=re.I)[:30]
         if _attr(c, "canceled", False):
             row["cancelled"] = "Annulé sur Pronote"
         schedule.append(row)
