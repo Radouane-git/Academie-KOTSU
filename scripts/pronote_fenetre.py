@@ -21,6 +21,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import planner  # noqa: E402
 import pronote_fetch as pf  # noqa: E402
+import pronote_kotsu as pk  # noqa: E402
 
 POLICES = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "site", "fonts")
 CLE, VERROU, VU = secrets.token_urlsafe(24), threading.Lock(), {"t": time.time()}
@@ -101,15 +102,42 @@ def expliquer(e: Exception) -> str:
     return "Pronote n'a pas accepté la connexion, ou sa réponse a changé. Si vous recevez un message de Pronote ou de l'établissement, arrêtez l'essai aujourd'hui."
 
 
+def base():
+    """La base de KOTSU, avec la clé que le lanceur a déchiffrée pour cette fenêtre."""
+    if not os.environ.get("SUPABASE_URL") or not os.environ.get("SUPABASE_SERVICE_KEY"):
+        raise pf.Refus("Ce PC ne peut pas écrire dans KOTSU : relancez « Relier Pronote » depuis le bureau.")
+    import sync
+    return sync.Supa(os.environ["SUPABASE_URL"], os.environ["SUPABASE_SERVICE_KEY"])
+
+
+def lus() -> dict | None:
+    if not os.path.exists(pf._fichier("pronote-essai.json")):
+        return None
+    with open(pf._fichier("pronote-essai.json"), encoding="utf-8") as f:
+        return json.load(f)
+
+
 def agir(chemin: str, q: dict) -> dict:
     if chemin == "/etat":
         c = pf.lire_coffre()
-        d = None
-        if c.get("cle") and os.path.exists(pf._fichier("pronote-essai.json")):
-            with open(pf._fichier("pronote-essai.json"), encoding="utf-8") as f:
-                d = json.load(f)
-        return etat(c, d)
+        return etat(c, lus() if c.get("cle") else None)
+    if chemin in ("/chercher", "/brancher"):
+        d = lus()
+        choix = pk.candidats(base(), [s["name"] for s in d["students"]]) if d else []
+        if not choix:
+            raise pf.Refus("Aucun enfant de ce prénom dans KOTSU. La famille doit d'abord créer son compte et ajouter l'enfant, avec le même prénom que dans Pronote.")
+        if chemin == "/chercher":
+            return dict(etat(pf.lire_coffre(), d), choix=choix)
+        if q.get("signe") is not True:
+            raise pf.Refus("Cochez d'abord la case : l'accord écrit doit être signé par vous trois.")
+        x = next((x for x in choix if x["famille"] == q.get("famille") and x["enfant"] == q.get("enfant")), None)
+        if not x:
+            raise pf.Refus("Choisissez l'enfant dans la liste.")
+        pk.brancher(base(), x["famille"], x["enfant"], x["prenom"])
+        return dict(etat(pf.lire_coffre(), d), dit="C'est branché. Lancez « Synchro planning » : les devoirs et l'emploi du temps arrivent dans KOTSU.")
     if chemin == "/effacer":
+        if pf.lire_coffre().get("mode") == "kotsu" and not pk.arreter(base()):
+            return dict(etat({}, None), dit="Pronote n'est plus lu : la clé est détruite. KOTSU n'a pas répondu : lancez « Synchro planning » pour finir d'effacer.")
         pf.effacer()
         return dict(etat({}, None), dit="Tout est effacé de ce PC : la clé de Pronote et ce qui a été lu. Dans Pronote, changez aussi votre mot de passe, comme prévu dans l'accord.")
     if chemin == "/relier":
@@ -123,7 +151,10 @@ def agir(chemin: str, q: dict) -> dict:
         client = pf.rouvrir(str(q.get("compte") or "").strip())
     else:
         raise KeyError(chemin)
-    d = pf.lire(client, date.today() - timedelta(days=14), date.today() + timedelta(days=21))
+    try:
+        d = pf.lire(client, date.today() - timedelta(days=14), date.today() + timedelta(days=21))
+    finally:
+        pf.fermer(client)   # jamais connecté en dehors d'une lecture
     with open(pf._fichier("pronote-essai.json"), "w", encoding="utf-8") as f:
         json.dump(d, f, ensure_ascii=False)
     return etat(pf.lire_coffre(), d)
@@ -132,7 +163,7 @@ def agir(chemin: str, q: dict) -> dict:
 def etat(c: dict, d: dict | None) -> dict:
     ok = bool(c.get("cle"))
     fin = date.fromisoformat(c["debut"]) + timedelta(days=pf.DUREE) if ok else None
-    return {"relie": ok, "reste": pf.PAR_JOUR - pf.connexions(), "lu": time.strftime("%d/%m à %Hh%M", time.localtime(os.path.getmtime(pf._fichier("pronote-essai.json")))) if d else "", "fin": f"{fin.day} {planner.MOIS[fin.month - 1]}" if fin else "",
+    return {"relie": ok, "kotsu": c.get("mode") == "kotsu", "prenom": c.get("prenom", ""), "reste": pf.PAR_JOUR - pf.connexions(), "lu": time.strftime("%d/%m à %Hh%M", time.localtime(os.path.getmtime(pf._fichier("pronote-essai.json")))) if d else "", "fin": f"{fin.day} {planner.MOIS[fin.month - 1]}" if fin else "",
             "enfants": resume(d) if d else [], "rapport": rapport(d) if d else ""}
 
 
@@ -144,7 +175,7 @@ p{margin:6px 0}button{font:700 17px A,sans-serif;min-height:48px;padding:10px 20
 :focus-visible{outline:3px solid #B83E25;outline-offset:2px}#zone{display:block;width:100%;border:2px dashed #0E5E6F;border-radius:14px;padding:18px;text-align:center;min-height:90px;background:#F6F8F8;color:#0D3B45}#zone img{max-width:180px;max-height:180px;display:block;margin:8px auto 0}
 label{display:block;margin:10px 0}input[type=text],input[type=password]{font:700 20px A;min-height:48px;width:170px;padding:8px 12px;border:2px solid #0D3B45;border-radius:12px;display:block;margin-top:4px}label.c{display:flex;gap:12px;align-items:flex-start}label.c input{width:24px;height:24px;flex:none;margin:2px 0}
 #msg{border-left:6px solid #B83E25;background:#FFF3F0;border-radius:12px;padding:12px 16px}#msg.ok{border-color:#0E5E6F;background:#E8F3F3}#msg:empty{display:none}.n{color:#48656B}ul{padding-left:20px;margin:8px 0}li{margin:4px 0}h3{font:700 16px A;margin:16px 0 4px}.x{color:#B83E25}summary{cursor:pointer;min-height:44px;padding:10px 0;font-weight:700}.b{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}[hidden]{display:none!important}
-</style></head><body><header>KOTSU</header><main><h1>Relier Pronote</h1><p>Un essai de 30 jours. Tout reste sur cet ordinateur : rien n'est envoyé dans KOTSU.</p><p id="msg" role="alert"></p>
+</style></head><body><header>KOTSU</header><main><h1>Relier Pronote</h1><p id="ou">Un essai de 30 jours. Tout reste sur cet ordinateur : rien n'est envoyé dans KOTSU.</p><p id="msg" role="alert"></p>
 <div id="non" hidden>
 <section><h2>1. Affichez votre QR code</h2><p>Dans un autre onglet, ouvrez Pronote comme d'habitude, par l'ENT. En haut, à côté de votre nom, cliquez sur le petit QR code. Choisissez un code à 4 chiffres : un grand QR code s'affiche.</p></section>
 <section><h2>2. Collez-le ici</h2><p>Appuyez sur <b>Windows + Maj + S</b> et entourez le QR code. Revenez sur cette page, puis appuyez sur <b>Ctrl + V</b>.</p><button type="button" id="zone" class="s">La capture apparaîtra ici.<br>Vous pouvez aussi cliquer pour choisir une image.</button><input type="file" id="f" accept="image/*" hidden></section>
@@ -153,7 +184,7 @@ label{display:block;margin:10px 0}input[type=text],input[type=password]{font:700
 <label class="c"><input type="checkbox" id="eleve"><span>C'est le compte de l'élève, en attendant l'accès parent.</span></label>
 <label class="c" id="lae" hidden><input type="checkbox" id="accord_eleve"><span><b>L'élève :</b> je suis d'accord, je me suis connecté moi-même et je peux arrêter à tout moment.</span></label>
 <label class="c"><input type="checkbox" id="accord"><span><b>Le parent :</b> j'accepte cet essai. Je sais que cet accès n'est pas officiel et que Pronote le déconseille.</span></label><div class="b"><button type="button" id="go">Relier Pronote</button></div></section></div>
-<div id="oui" hidden><section><h2>Pronote est relié</h2><p id="info"></p><div class="b"><button type="button" id="re">Relire maintenant</button><button type="button" class="s" id="eff">Arrêter et tout effacer</button></div></section><div id="enf"></div>
+<div id="oui" hidden><section><h2>Pronote est relié</h2><p id="info"></p><div class="b"><button type="button" id="re">Relire maintenant</button><button type="button" class="s" id="eff">Arrêter et tout effacer</button></div></section><section id="bk"><h2>Afficher dans KOTSU</h2><p>Les devoirs, les évaluations et l'emploi du temps iront dans l'espace de la famille, à chaque synchro.</p><label class="c"><input type="checkbox" id="signe"><span>L'accord écrit est signé par le créateur, le parent et l'élève.</span></label><div class="b"><button type="button" class="s" id="ch">Chercher l'enfant dans KOTSU</button></div><div id="cx" class="b"></div></section><div id="enf"></div>
 <section><h2>Compte rendu pour la mise au point</h2><p class="n">Seulement des nombres : aucun nom, aucune matière, aucun texte.</p><p id="rap" style="white-space:pre-line"></p><div class="b"><button type="button" class="s" id="cop">Copier le compte rendu</button></div></section></div>
 <p class="n">Vous pouvez fermer cette page à la fin. Le programme s'arrête seul au bout de 30 minutes.</p>
 </main><script>
@@ -161,13 +192,14 @@ const K="__CLE__",$=i=>document.getElementById(i);let img="",sur=0;
 const dit=(t,ok)=>{$("msg").textContent=t||"";$("msg").className=ok?"ok":"";if(t)$("msg").scrollIntoView({block:"center"})};
 const s_=(n,a,b)=>n+" "+(n>1?b:a);
 const el=(t,x)=>{const e=document.createElement(t);e.textContent=x;return e};
-function montre(d){$("non").hidden=d.relie;$("oui").hidden=!d.relie;$("info").textContent=(d.lu?"Dernière lecture : "+d.lu+". ":"")+"Essai jusqu'au "+d.fin+". Connexions encore possibles aujourd'hui : "+d.reste+".";$("re").disabled=d.reste<1;$("rap").textContent=d.rapport;$("enf").replaceChildren(...d.enfants.map(e=>{const s=document.createElement("section"),u=document.createElement("ul");s.append(el("h2",e.nom),el("p",s_(e.cours,"cours lu","cours lus")+(e.annules?" (annulés : "+e.annules+")":"")+" · "+s_(e.devoirs,"devoir","devoirs")+" · "+s_(e.evals,"évaluation","évaluations")));e.lignes.forEach(l=>{const li=el("li","");li.append(el("b",l.j),document.createTextNode(" · "+l.t));u.append(li)});s.append(el("h3","À rendre"),e.lignes.length?u:el("p","Aucun devoir à venir pour l'instant."),el("h3","Emploi du temps"));const js=e.jours.map(j=>{const b=el("div",""),l=el("ul","");b.append(el("b",j.j));j.c.forEach(c=>{const li=el("li",c);if(/ANNULÉ$/.test(c))li.className="x";l.append(li)});b.append(l);return b});s.append(...(js.length?js.slice(0,5):[el("p","Aucun cours à venir.")]));if(js.length>5){const p=document.createElement("details");p.append(el("summary","Voir les jours suivants ("+(js.length-5)+")"),...js.slice(5));s.append(p)}return s}));if(d.dit)dit(d.dit,true)}
+function montre(d){$("ou").textContent=d.kotsu?"Un essai de 30 jours. Les devoirs et l'emploi du temps de "+d.prenom+" vont dans l'espace KOTSU de sa famille.":"Un essai de 30 jours. Tout reste sur cet ordinateur : rien n'est envoyé dans KOTSU.";$("bk").hidden=d.kotsu;$("cx").replaceChildren(...(d.choix||[]).map(x=>{const b=el("button","Envoyer vers "+x.prenom+" ("+x.nom_famille+")");b.type="button";b.onclick=()=>va("/brancher",{famille:x.famille,enfant:x.enfant,signe:$("signe").checked},b);return b}));$("non").hidden=d.relie;$("oui").hidden=!d.relie;$("info").textContent=(d.lu?"Dernière lecture : "+d.lu+". ":"")+"Essai jusqu'au "+d.fin+". Connexions encore possibles aujourd'hui : "+d.reste+".";$("re").disabled=d.reste<1;$("rap").textContent=d.rapport;$("enf").replaceChildren(...d.enfants.map(e=>{const s=document.createElement("section"),u=document.createElement("ul");s.append(el("h2",e.nom),el("p",s_(e.cours,"cours lu","cours lus")+(e.annules?" (annulés : "+e.annules+")":"")+" · "+s_(e.devoirs,"devoir","devoirs")+" · "+s_(e.evals,"évaluation","évaluations")));e.lignes.forEach(l=>{const li=el("li","");li.append(el("b",l.j),document.createTextNode(" · "+l.t));u.append(li)});s.append(el("h3","À rendre"),e.lignes.length?u:el("p","Aucun devoir à venir pour l'instant."),el("h3","Emploi du temps"));const js=e.jours.map(j=>{const b=el("div",""),l=el("ul","");b.append(el("b",j.j));j.c.forEach(c=>{const li=el("li",c);if(/ANNULÉ$/.test(c))li.className="x";l.append(li)});b.append(l);return b});s.append(...(js.length?js.slice(0,5):[el("p","Aucun cours à venir.")]));if(js.length>5){const p=document.createElement("details");p.append(el("summary","Voir les jours suivants ("+(js.length-5)+")"),...js.slice(5));s.append(p)}return s}));if(d.dit)dit(d.dit,true)}
 async function va(p,q,b){if(b){b.disabled=true;b.dataset.t=b.textContent;b.textContent="Un instant…"}dit("");try{const r=await fetch(p,{method:"POST",headers:{"Content-Type":"application/json","X-Kotsu":K},body:JSON.stringify(q||{})}),d=await r.json();if(b){b.disabled=false;b.textContent=b.dataset.t}if(d.erreur){if(d.etat)montre(d.etat);dit(d.erreur)}else montre(d);return !d.erreur}catch(e){if(b){b.disabled=false;b.textContent=b.dataset.t}dit("Le programme est arrêté. Relancez « Relier Pronote » depuis le bureau.")}}
 function image(f){if(!f||!/^image\\//.test(f.type))return;const r=new FileReader;r.onload=()=>{img=r.result;const i=new Image;i.src=img;i.alt="Votre capture";$("zone").replaceChildren("Capture reçue",i)};r.readAsDataURL(f)}
 addEventListener("paste",e=>{const x=[...e.clipboardData.items].find(i=>i.type.startsWith("image/"));if(x){e.preventDefault();image(x.getAsFile())}});
 $("zone").onclick=()=>$("f").click();$("f").onchange=e=>image(e.target.files[0]);
 $("go").onclick=async()=>{if(!img)return dit("Collez d'abord la capture du QR code.");const ok=await va("/relier",{image:img,code:$("code").value,compte:$("compte").value,accord:$("accord").checked,eleve:$("eleve").checked,accord_eleve:$("accord_eleve").checked},$("go"));$("code").value=$("compte").value="";if(ok){img="";$("zone").textContent="La capture apparaîtra ici.";dit("C'est fait : Pronote est relié sur ce PC.",true)}};
 $("eleve").onchange=()=>{$("lae").hidden=!$("eleve").checked;$("accord_eleve").checked=false};
+$("ch").onclick=()=>va("/chercher",{},$("ch"));
 $("re").onclick=()=>va("/relire",{},$("re"));
 $("eff").onclick=()=>{if(!sur){sur=1;$("eff").textContent="Oui, tout effacer";setTimeout(()=>{sur=0;$("eff").textContent="Arrêter et tout effacer"},6000);return}sur=0;va("/effacer").then(()=>$("eff").textContent="Arrêter et tout effacer")};
 $("cop").onclick=()=>navigator.clipboard.writeText($("rap").textContent).then(()=>dit("Compte rendu copié.",true),()=>dit("Sélectionnez le texte, puis Ctrl + C."));

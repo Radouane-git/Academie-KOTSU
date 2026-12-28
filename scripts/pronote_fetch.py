@@ -1,8 +1,8 @@
 """Lecteur Pronote : connexion par le QR code du parent, puis devoirs et emploi du temps au même format que ed_fetch.py (0.48.0).
 
 Pronote n'a pas d'accès officiel ouvert aux familles : on passe par la bibliothèque libre « pronotepy ».
-EN ESSAI : la fenêtre du PC (pronote_fenetre.py) lit et garde tout sur ce PC. La synchro, elle, refuse de lire tant que l'essai n'est pas
-passé en mode « kotsu » : rien n'arrive dans la base sans une décision de la famille.
+EN ESSAI : la fenêtre du PC (pronote_fenetre.py) lit et garde tout sur ce PC. La synchro refuse de lire tant que l'essai n'est pas passé en
+mode « kotsu » (pronote_kotsu.py) : rien n'arrive dans la base sans l'accord écrit de la famille.
 
 Règles de l'essai, tenues ici et pas seulement promises : lecture seule ; ni messagerie, ni absences, ni notes, ni informations personnelles ;
 5 connexions par jour au plus ; arrêt et effacement au bout de 30 jours ; compte du parent, ou celui de l'élève si le parent
@@ -227,7 +227,9 @@ def lire_coffre() -> dict:
         return {}
     with open(_fichier("pronote.bin"), "rb") as f:
         c = json.loads(_dpapi(f.read(), False).decode())
-    if c.get("mode") != "kotsu" and c.get("debut") and date.today() > date.fromisoformat(c["debut"]) + timedelta(days=DUREE):
+    if c.get("debut") and date.today() > date.fromisoformat(c["debut"]) + timedelta(days=DUREE):
+        if c.get("mode") == "kotsu":   # la base est à nettoyer d'abord : la synchro s'en charge (pronote_kotsu.retirer)
+            return dict(c, fini=True, cle=None)
         effacer()
         return {}
     return c
@@ -308,7 +310,10 @@ def relier(texte_qr: str, code: str, code_compte: str = "", eleve: bool = False)
     if not re.fullmatch(r"\d{4}", code or ""):
         raise Refus("Tapez les 4 chiffres que vous venez de choisir dans Pronote.")
     P, ancien = _pronotepy(), lire_coffre()
-    c = {"debut": ancien.get("debut") or date.today().isoformat(), "mode": "essai", "eleve": eleve}   # relier de nouveau ne rallonge pas l'essai
+    if ancien.get("fini"):
+        raise Refus("L'essai est terminé. Lancez « Synchro planning » pour tout effacer, puis recommencez.")
+    c = {"debut": ancien.get("debut") or date.today().isoformat(), "mode": "essai", "eleve": eleve,
+         **{k: ancien[k] for k in ("mode", "famille", "enfant", "prenom", "branche") if k in ancien}}   # relier de nouveau ne rallonge pas l'essai
     _compter()
     try:
         # skip_2fa : sans lui, pronotepy ouvrirait la page des informations personnelles, ce que l'essai interdit
@@ -344,13 +349,31 @@ def lire(client, start: date, end: date, ignorer=None) -> dict:
     return {"students": out}
 
 
+def fermer(client) -> None:
+    """Après chaque lecture : garde la dernière clé (pronotepy a pu se reconnecter seul en cours de route), puis ferme la connexion.
+    Rien ne la maintient ouverte : pronotepy n'a pas de commande « se déconnecter », Pronote la termine donc faute d'activité."""
+    try:
+        c = lire_coffre()
+        if c.get("cle"):
+            ecrire_coffre(dict(c, cle=client.export_credentials()))
+    finally:
+        s = _attr(_attr(client, "communication"), "session")
+        if s is not None:
+            s.close()
+
+
 def fetch(start: str, end: str, ignorer=None, client=None) -> dict:
     """Lecture demandée par la synchro. Pendant l'essai, elle est refusée : les données restent sur ce PC."""
-    if client is None:
+    ouvert = client is None
+    if ouvert:
         c = lire_coffre()
         if not c.get("cle"):
             raise PasRelie("Pronote n'est pas relié sur ce PC")
         if c.get("mode") != "kotsu":
             raise PasRelie("Pronote est en essai : les données restent sur ce PC")
         client = rouvrir()
-    return lire(client, date.fromisoformat(start), date.fromisoformat(end), ignorer)
+    try:
+        return lire(client, date.fromisoformat(start), date.fromisoformat(end), ignorer)
+    finally:
+        if ouvert:
+            fermer(client)

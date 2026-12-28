@@ -5,6 +5,17 @@ Numérotation : `MAJEUR.MINEUR.CORRECTIF` (ex. 0.2.1).
 - **mineur** (0.**2**.0) : une nouveauté (un réglage, un écran, une règle de planning) ;
 - **majeur** (**1**.0.0) : la version jugée stable après plusieurs semaines d'usage réel.
 
+## [0.50.0] – 2026-12-28
+
+**Pronote dans KOTSU, à l'essai, pour une famille qui l'a accepté par écrit.** Aucun bloc SQL.
+- Fenêtre « Relier Pronote » : bouton **« Afficher dans KOTSU »**. Les devoirs, les évaluations et l'emploi du temps vont dans l'espace de la famille à chaque
+  synchro du PC. Seul l'enfant du même prénom est proposé ; une case rappelle que l'accord écrit doit être signé.
+- La connexion à Pronote est fermée après chaque lecture.
+- **Arrêt** : un bouton détruit la clé et retire de la base tout ce qui vient de Pronote. Au bout de 30 jours, la synchro le fait seule.
+- Confidentialité et conditions : une phrase dit que Pronote est à l'essai ; chaque famille accepte de nouveau, une fois.
+- Pour les autres familles, rien ne change : Pronote reste affiché « Bientôt ».
+- Tests : `recette_pronote_kotsu.py` (nouveau).
+
 ## [0.49.0] – 2026-12-28
 
 **Une interrogation se prépare même si la case n'est pas cochée, et une révision faite ne revient plus.** Aucun bloc SQL. Agit dès la synchro suivante.

@@ -94,7 +94,8 @@ Un lecteur rend le format d'`ed_fetch` : `{"students": [{"name", "homework", "sc
 
 Pronote (0.48, essai) : `scripts/pronote_fetch.py` (connexion par QR code avec `pronotepy`, clé renouvelée à chaque connexion, chiffrée par DPAPI dans
 `pronote.bin`, normalisation), `scripts/pronote_fenetre.py` (page servie sur 127.0.0.1, clé au hasard exigée à chaque demande), `windows/pronote.ps1`
-(installe `requirements-pronote.txt` dans un dossier à part). `fetch()` refuse tant que le coffre est en mode `essai` ; aucun écran ne permet le mode `kotsu`.
+(installe `requirements-pronote.txt` dans un dossier à part). `fetch()` refuse tant que le coffre est en mode `essai`. Mode `kotsu` (0.50, `scripts/pronote_kotsu.py`) : la fenêtre note la famille et l'enfant dans le coffre
+et met `source: "pronote"` ; la synchro lit alors cette famille. Arrêt ou 31e jour : clé détruite, enfant remis en saisie à la main, semaines et copie nettoyées.
 
 Plusieurs familles (0.37) : `main()` appelle `synchro_famille()` pour chacune. La clé secrète passe outre la RLS : c'est la classe `Supa`
 qui limite chaque lecture à la famille et lui rattache chaque écriture. Les identifiants ENT du PC servent à une seule famille

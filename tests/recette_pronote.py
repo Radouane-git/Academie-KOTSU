@@ -45,6 +45,8 @@ class ParentClient:
     @classmethod
     def token_login(c, pronote_url, username, password, uuid, account_pin=None, client_identifier=None, device_name=None):
         note(["cle", password]); return c(int(password[3:]) + 1)
+    @property
+    def communication(s): return O(session=O(close=lambda: open(J + ".ferme", "a").write("x")))
     def export_credentials(s): return dict(pronote_url="https://0750000x.index-education.net/pronote/mobile.parent.html", username="secret-nom", password="cle%d" % s.n, client_identifier="i", uuid="u")
     def set_child(s, e): s.qui = e
     def lessons(s, a, b):
@@ -129,6 +131,7 @@ async def run():
             for n in (1, 2):
                 await pg.click("#re"); await pg.wait_for_timeout(500)
                 ok(f"Relecture {n} : la clé précédente sert, la nouvelle est gardée", appels()[-1] == ["cle", f"cle{n}"] and coffre()["cle"]["password"] == f"cle{n + 1}", appels())
+            ok("Connexion fermée après chaque lecture", (tmp / "appels.json.ferme").read_text() == "xxx")
             ok("Cinq connexions : c'est fini pour aujourd'hui", len(appels()) == 5 and await pg.locator("#re").is_disabled())
             await pg.click("#eff"); ok("Effacer demande confirmation", (maison / "pronote.bin").exists()); await pg.click("#eff"); await pg.wait_for_timeout(400)
             ok("Tout effacer : plus rien sur le PC", sorted(x.name for x in maison.iterdir()) == ["pronote-jour.txt", "pronote-lib"] and await pg.locator("#non").is_visible(), list(maison.iterdir()))

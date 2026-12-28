@@ -5,9 +5,9 @@
    - « contact » = l'adresse publique de l'Académie, {ECRIRE} ; une autre adresse donnée par la base passe devant. Jamais d'adresse personnelle.
    - Jamais de nom ici (dépôt public) : la base le donne, {QUI} (bloc SQL v0.45.0, table « editeur »). */
 window.KOTSU_TEXTES = {
-  version: "2026-12-27",
-  effet: "2026-12-27",
-  change: "",
+  version: "2026-12-28",
+  effet: "2026-12-28",
+  change: "Une phrase est ajoutée : la lecture de Pronote est à l’essai, avec les familles qui l’ont accepté par écrit. Rien ne change pour les autres.",
   contact: "contact@academie-kotsu.fr",
 
   mentions: ["Mentions légales", `
@@ -36,7 +36,7 @@ window.KOTSU_TEXTES = {
 <ul><li>Choisissez un mot de passe que vous n’utilisez nulle part ailleurs.</li><li>Parents et enfants partagent le même compte. Le code parent garde les retours privés des professeurs hors de portée des enfants. Pour le reste, il cache des écrans : il ne remplace pas un mot de passe.</li><li>Prévenez-nous vite si vous pensez que quelqu’un d’autre utilise votre compte.</li><li>Sur un appareil partagé avec d’autres personnes que votre famille, déconnectez-vous après usage.</li></ul>
 <h2>5. L’espace numérique de l’établissement</h2>
 <p>KOTSU fonctionne avec ou sans lui, au choix de votre famille.</p>
-<ul><li><b>Sans :</b> vous saisissez les devoirs à la main.</li><li><b>Avec :</b> KOTSU lit les devoirs, les évaluations et l’emploi du temps avec l’accès personnel de votre famille, comme vous le feriez vous-même. Il n’y modifie rien. Cette lecture se met en place avec vous et s’arrête quand vous le voulez. Aujourd’hui, elle existe pour EcoleDirecte.</li></ul>
+<ul><li><b>Sans :</b> vous saisissez les devoirs à la main.</li><li><b>Avec :</b> KOTSU lit les devoirs, les évaluations et l’emploi du temps avec l’accès personnel de votre famille, comme vous le feriez vous-même. Il n’y modifie rien. Cette lecture se met en place avec vous et s’arrête quand vous le voulez. Aujourd’hui, elle existe pour EcoleDirecte. Pour Pronote, elle est à l’essai, avec les familles qui l’ont accepté par écrit.</li></ul>
 <p>Vos identifiants restent chiffrés sur l’ordinateur qui fait cette lecture. Ils ne sont ni dans l’appli, ni dans notre base. <b>L’appli ne vous les demande jamais.</b> KOTSU est indépendant de ces services : leurs éditeurs ne l’ont pas approuvé.</p>
 <h2>6. Les règles à respecter</h2>
 <p>Vous vous engagez à ne pas :</p>

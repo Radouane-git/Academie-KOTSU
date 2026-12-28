@@ -7,7 +7,7 @@ Variables d'environnement (secrets GitHub) :
 Optionnel :
   ED_MFA_ANSWERS                  JSON {"question": "réponse"} (sinon : posée dans la fenêtre de la synchro)
   PLAN_TODAY                      date forcée (tests), format AAAA-MM-JJ
-  PRONOTE_FAMILY                  famille dont ce PC lit Pronote (0.48.0 ; jamais donnée par le lanceur : Pronote est en essai, hors de la base)
+  PRONOTE_FAMILY                  famille dont ce PC lit Pronote (0.48.0 ; sinon, celle branchée dans la fenêtre « Relier Pronote », 0.50.0)
 
 Le dépôt et les journaux GitHub Actions sont publics : ce script n'affiche
 que des messages génériques et des compteurs, jamais de données personnelles.
@@ -376,7 +376,12 @@ def main() -> int:
     a_pronote = os.environ.get("PRONOTE_FAMILY") if pronote_fetch else None
     if pronote_fetch:
         try:
-            pronote_fetch.lire_coffre()   # un essai de plus de 30 jours est effacé, même si personne ne rouvre la fenêtre « Relier Pronote »
+            coffre = pronote_fetch.lire_coffre()   # un essai de plus de 30 jours est effacé, même si personne ne rouvre la fenêtre « Relier Pronote »
+            if coffre.get("fini"):
+                import pronote_kotsu
+                print("Essai Pronote terminé : " + ("tout est effacé." if pronote_kotsu.arreter(db) else "effacement à refaire."))
+            elif coffre.get("mode") == "kotsu":
+                a_pronote = coffre["famille"]
         except Exception as e:  # noqa: BLE001
             print(f"Essai Pronote non relu ({type(e).__name__}).")
     codes = []

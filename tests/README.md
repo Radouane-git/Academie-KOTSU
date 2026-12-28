@@ -25,7 +25,8 @@ python3 tests/recette_carnet.py              # fiche du carnet de lecture : ordr
 
 Interrogations et missions cochées (0.49) : `python3 tests/simulation_interrogations.py` et `python3 tests/simulation_coches.py` (sans réseau).
 
-Pronote (0.48) : `python3 tests/simulation_pronote.py` (lecteur) et `python3 tests/recette_pronote.py` (fenêtre du PC), avec un faux Pronote.
+Pronote (0.48) : `python3 tests/simulation_pronote.py` (lecteur) et `python3 tests/recette_pronote.py` (fenêtre du PC), avec un faux Pronote. Pronote dans KOTSU (0.50) :
+`python3 tests/base_essai.py essai`, puis `python3 tests/recette_pronote_kotsu.py essai`.
 
 Deux ENT (0.48) : `python3 tests/simulation_deux_ent.py` (synchro, sans réseau) et `python3 tests/recette_deux_ent.py` (appli, téléphone et ordinateur).
 
