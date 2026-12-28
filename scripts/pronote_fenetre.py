@@ -103,8 +103,11 @@ def agir(chemin: str, q: dict) -> dict:
         return dict(etat({}, None), dit="Tout est effacé de ce PC : la clé de Pronote et ce qui a été lu. Dans Pronote, changez aussi votre mot de passe, comme prévu dans l'accord.")
     if chemin == "/relier":
         if q.get("accord") is not True:
-            raise pf.Refus("Cochez d'abord la case de votre accord.")
-        client = pf.relier(lire_image(str(q.get("image") or "")), str(q.get("code") or "").strip(), str(q.get("compte") or "").strip())
+            raise pf.Refus("Le parent doit d'abord cocher la case de son accord.")
+        eleve = q.get("eleve") is True
+        if eleve and q.get("accord_eleve") is not True:
+            raise pf.Refus("C'est le compte de l'élève : il doit cocher lui-même sa case. Sans son accord, on ne fait pas l'essai.")
+        client = pf.relier(lire_image(str(q.get("image") or "")), str(q.get("code") or "").strip(), str(q.get("compte") or "").strip(), eleve)
     elif chemin == "/relire":
         client = pf.rouvrir(str(q.get("compte") or "").strip())
     else:
@@ -130,13 +133,15 @@ p{margin:6px 0}button{font:700 17px A,sans-serif;min-height:48px;padding:10px 20
 :focus-visible{outline:3px solid #B83E25;outline-offset:2px}#zone{display:block;width:100%;border:2px dashed #0E5E6F;border-radius:14px;padding:18px;text-align:center;min-height:90px;background:#F6F8F8;color:#0D3B45}#zone img{max-width:180px;max-height:180px;display:block;margin:8px auto 0}
 label{display:block;margin:10px 0}input[type=text],input[type=password]{font:700 20px A;min-height:48px;width:170px;padding:8px 12px;border:2px solid #0D3B45;border-radius:12px;display:block;margin-top:4px}label.c{display:flex;gap:12px;align-items:flex-start}label.c input{width:24px;height:24px;flex:none;margin:2px 0}
 #msg{border-left:6px solid #B83E25;background:#FFF3F0;border-radius:12px;padding:12px 16px}#msg.ok{border-color:#0E5E6F;background:#E8F3F3}#msg:empty{display:none}.n{color:#48656B}ul{padding-left:20px;margin:8px 0}li{margin:4px 0}.b{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}[hidden]{display:none!important}
-</style></head><body><header>KOTSU</header><main><h1>Relier Pronote</h1><p>Un essai de 30 jours, avec le compte du parent. Tout reste sur cet ordinateur : rien n'est envoyé dans KOTSU.</p><p id="msg" role="alert"></p>
+</style></head><body><header>KOTSU</header><main><h1>Relier Pronote</h1><p>Un essai de 30 jours. Tout reste sur cet ordinateur : rien n'est envoyé dans KOTSU.</p><p id="msg" role="alert"></p>
 <div id="non" hidden>
 <section><h2>1. Affichez votre QR code</h2><p>Dans un autre onglet, ouvrez Pronote comme d'habitude, par l'ENT. En haut, à côté de votre nom, cliquez sur le petit QR code. Choisissez un code à 4 chiffres : un grand QR code s'affiche.</p></section>
 <section><h2>2. Collez-le ici</h2><p>Appuyez sur <b>Windows + Maj + S</b> et entourez le QR code. Revenez sur cette page, puis appuyez sur <b>Ctrl + V</b>.</p><button type="button" id="zone" class="s">La capture apparaîtra ici.<br>Vous pouvez aussi cliquer pour choisir une image.</button><input type="file" id="f" accept="image/*" hidden></section>
 <section><h2>3. Reliez</h2><label>Les 4 chiffres choisis dans Pronote<input type="text" id="code" inputmode="numeric" maxlength="4" autocomplete="off"></label>
 <label>Code de sécurité du compte <span class="n">(seulement si Pronote vous en a déjà fait créer un)</span><input type="password" id="compte" autocomplete="off"></label>
-<label class="c"><input type="checkbox" id="accord"><span>Je suis le parent de ce compte et j'accepte cet essai. Je sais que cet accès n'est pas officiel et que Pronote le déconseille.</span></label><div class="b"><button type="button" id="go">Relier Pronote</button></div></section></div>
+<label class="c"><input type="checkbox" id="eleve"><span>C'est le compte de l'élève, en attendant l'accès parent.</span></label>
+<label class="c" id="lae" hidden><input type="checkbox" id="accord_eleve"><span><b>L'élève :</b> je suis d'accord, je me suis connecté moi-même et je peux arrêter à tout moment.</span></label>
+<label class="c"><input type="checkbox" id="accord"><span><b>Le parent :</b> j'accepte cet essai. Je sais que cet accès n'est pas officiel et que Pronote le déconseille.</span></label><div class="b"><button type="button" id="go">Relier Pronote</button></div></section></div>
 <div id="oui" hidden><section><h2>Pronote est relié</h2><p id="info"></p><div class="b"><button type="button" id="re">Relire maintenant</button><button type="button" class="s" id="eff">Arrêter et tout effacer</button></div></section><div id="enf"></div>
 <section><h2>Compte rendu pour la mise au point</h2><p class="n">Seulement des nombres : aucun nom, aucune matière, aucun texte.</p><p id="rap" style="white-space:pre-line"></p><div class="b"><button type="button" class="s" id="cop">Copier le compte rendu</button></div></section></div>
 <p class="n">Vous pouvez fermer cette page à la fin. Le programme s'arrête seul au bout de 30 minutes.</p>
@@ -150,7 +155,8 @@ async function va(p,q,b){if(b){b.disabled=true;b.dataset.t=b.textContent;b.textC
 function image(f){if(!f||!/^image\\//.test(f.type))return;const r=new FileReader;r.onload=()=>{img=r.result;const i=new Image;i.src=img;i.alt="Votre capture";$("zone").replaceChildren("Capture reçue",i)};r.readAsDataURL(f)}
 addEventListener("paste",e=>{const x=[...e.clipboardData.items].find(i=>i.type.startsWith("image/"));if(x){e.preventDefault();image(x.getAsFile())}});
 $("zone").onclick=()=>$("f").click();$("f").onchange=e=>image(e.target.files[0]);
-$("go").onclick=async()=>{if(!img)return dit("Collez d'abord la capture du QR code.");const ok=await va("/relier",{image:img,code:$("code").value,compte:$("compte").value,accord:$("accord").checked},$("go"));$("code").value=$("compte").value="";if(ok){img="";$("zone").textContent="La capture apparaîtra ici.";dit("C'est fait : Pronote est relié sur ce PC.",true)}};
+$("go").onclick=async()=>{if(!img)return dit("Collez d'abord la capture du QR code.");const ok=await va("/relier",{image:img,code:$("code").value,compte:$("compte").value,accord:$("accord").checked,eleve:$("eleve").checked,accord_eleve:$("accord_eleve").checked},$("go"));$("code").value=$("compte").value="";if(ok){img="";$("zone").textContent="La capture apparaîtra ici.";dit("C'est fait : Pronote est relié sur ce PC.",true)}};
+$("eleve").onchange=()=>{$("lae").hidden=!$("eleve").checked;$("accord_eleve").checked=false};
 $("re").onclick=()=>va("/relire",{},$("re"));
 $("eff").onclick=()=>{if(!sur){sur=1;$("eff").textContent="Oui, tout effacer";setTimeout(()=>{sur=0;$("eff").textContent="Arrêter et tout effacer"},6000);return}sur=0;va("/effacer").then(()=>$("eff").textContent="Arrêter et tout effacer")};
 $("cop").onclick=()=>navigator.clipboard.writeText($("rap").textContent).then(()=>dit("Compte rendu copié.",true),()=>dit("Sélectionnez le texte, puis Ctrl + C."));

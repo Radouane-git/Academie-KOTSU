@@ -34,7 +34,7 @@ class PronoteAPIError(Exception): pronote_error_code = 25
 def h(d, a): return datetime.datetime.combine(d, datetime.time(a))
 class ParentClient:
     logged_in = True
-    def __init__(s, n): s.n = n; s.children = [O(name="EXEMPLE Zoé"), O(name="EXEMPLE Tom")]; s.qui = s.children[0]
+    def __init__(s, n): s.n = n; s.children = [O(name="EXEMPLE Zoé"), O(name="EXEMPLE Tom")]; s.qui = s.premier = s.children[0]
     @classmethod
     def qrcode_login(c, qr, pin, uuid, account_pin=None, client_identifier=None, device_name=None, skip_2fa=False):
         note(["qr", skip_2fa, device_name, uuid.startswith("kotsu-")])
@@ -50,9 +50,13 @@ class ParentClient:
     def lessons(s, a, b):
         d = datetime.date.today() + datetime.timedelta(days=3)
         def c(t, mat, test, titre, ann=False): return O(start=h(d, t), end=h(d, t + 1), subject=O(name=mat), test=test, canceled=ann, num=0, content=O(title=titre, description=None, category=None))
-        return [c(8, "ED.MUSICALE", True, "Évaluation de Éducation musicale"), c(9, "MATHEMATIQUES", True, "Contrôle : <b>les fractions</b>"), c(10, "SVT", False, None, True)] if s.qui is s.children[0] else []
+        return [c(8, "ED.MUSICALE", True, "Évaluation de Éducation musicale"), c(9, "MATHEMATIQUES", True, "Contrôle : <b>les fractions</b>"), c(10, "SVT", False, None, True)] if s.qui is s.premier else []
     def homework(s, a, b):
-        return [O(date=datetime.date.today() + datetime.timedelta(days=2), subject=O(name="FRANCAIS"), description="Lire <img src=x onerror=alert(1)> le chapitre 2")] if s.qui is s.children[0] else []
+        return [O(date=datetime.date.today() + datetime.timedelta(days=2), subject=O(name="FRANCAIS"), description="Lire <img src=x onerror=alert(1)> le chapitre 2")] if s.qui is s.premier else []
+class Client(ParentClient):
+    def __init__(s, n): s.n = n; s.info = O(name="EXEMPLE Seul"); s.qui = s.premier = s.info
+    @classmethod
+    def token_login(c, **k): note(["eleve", k["password"]]); return c(int(k["password"][3:]) + 1)
 '''
 
 
@@ -107,7 +111,7 @@ async def run():
             blanc = cv2.imencode(".png", cv2.resize(cv2.QRCodeEncoder.create().encode("x")[:1] * 0 + 255, (300, 300)))[1].tobytes()
             ok("Capture sans QR code", "Aucun QR code" in await relie("1234", blanc) and not appels())
             ok("Un autre QR code", "n'est pas celui de Pronote" in await relie("1234", capture(contenu="https://exemple.fr")) and not appels())
-            ok("Compte de l'enfant : refusé", "compte parent" in await relie("1234", capture("https://0750000x.index-education.net/pronote/eleve.html")) and not appels())
+            ok("Compte de l'élève sans rien cocher : refusé", "le parent et l'élève doivent être d'accord" in await relie("1234", capture("https://0750000x.index-education.net/pronote/eleve.html")) and not appels())
             ok("Adresse non chiffrée : refusée", "pas sûre" in await relie("1234", capture("http://0750000x.index-education.net/pronote/parent.html")) and not appels())
             ok("Mauvais code à 4 chiffres", "ne correspond pas" in await relie("0000") and not (maison / "pronote.bin").exists())
             m = await relie("2222"); ok("Refus de Pronote : phrase claire, sans l'adresse de l'établissement", "code 25" in m and "arrêtez l'essai" in m and "index-education" not in m, m)
@@ -129,6 +133,16 @@ async def run():
             ok("Tout effacer : plus rien sur le PC", sorted(x.name for x in maison.iterdir()) == ["pronote-jour.txt", "pronote-lib"] and await pg.locator("#non").is_visible(), list(maison.iterdir()))
             await pg.reload(); await pg.wait_for_timeout(300); m = await relie("1234"); ok("Effacer ne remet pas le compteur à zéro", "limite de l'essai" in m and len(appels()) == 5, m)
             (maison / "pronote-jour.txt").write_text("2020-01-01 5"); m = await relie("1111"); ok("Double sécurité : explique la case facultative", "code de sécurité" in m, m)
+            # compte de l'élève : deux accords, puis la même lecture
+            (maison / "pronote-jour.txt").unlink(); n = len(appels()); el = capture("https://0750000x.index-education.net/pronote/eleve.html")
+            ok("Case de l'élève cachée au départ", not await pg.locator("#accord_eleve").is_visible())
+            await pg.check("#eleve"); m = await relie("1234", el); ok("Compte élève sans l'accord de l'élève : rien n'est tenté", "cocher lui-même" in m and len(appels()) == n, m)
+            await pg.check("#accord_eleve"); m = await relie("1234", el, accord=False); ok("Compte élève sans l'accord du parent : rien n'est tenté", "parent doit" in m and len(appels()) == n, m)
+            m = await relie("1234"); ok("Case élève avec un QR code parent : refusé", "compte élève" in m and len(appels()) == n, m)
+            await pg.screenshot(path=str(pathlib.Path(tempfile.gettempdir()) / "pronote-3.png"), full_page=True)
+            m = await relie("1234", el); ok("Compte élève, les deux accords : relié", "C'est fait" in m and "EXEMPLE Seul" in await pg.inner_text("#enf") and coffre()["eleve"] is True, m)
+            await pg.click("#re"); await pg.wait_for_timeout(500); ok("Relecture : toujours en compte élève", appels()[-1] == ["eleve", "cle1"], appels()[-1])
+            await pg.click("#eff"); await pg.click("#eff"); await pg.wait_for_timeout(300)
             await pg.set_viewport_size({"width": 390, "height": 800}); ok("Rien ne dépasse, aucune erreur", await pg.evaluate("document.documentElement.scrollWidth<=innerWidth") and not errs, errs)
             await b.close()
 

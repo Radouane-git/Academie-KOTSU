@@ -5,6 +5,10 @@ Numérotation : `MAJEUR.MINEUR.CORRECTIF` (ex. 0.2.1).
 - **mineur** (0.**2**.0) : une nouveauté (un réglage, un écran, une règle de planning) ;
 - **majeur** (**1**.0.0) : la version jugée stable après plusieurs semaines d'usage réel.
 
+## Prochaine version
+
+- Fenêtre « Relier Pronote » (PC, en ligne dès le 28/12) : le compte de l'élève est accepté en attendant l'accès parent, si le parent **et** l'élève cochent chacun leur accord.
+
 ## [0.48.0] – 2026-12-28
 
 **Chaque ENT est lu à part, et nommé par son vrai nom. Pronote : premier essai privé, sur le PC.** Aucun bloc SQL. Rien ne change pour une famille dont tous les enfants sont sur EcoleDirecte.

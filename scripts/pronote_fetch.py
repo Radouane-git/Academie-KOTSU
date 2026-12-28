@@ -5,7 +5,8 @@ EN ESSAI : la fenêtre du PC (pronote_fenetre.py) lit et garde tout sur ce PC. L
 passé en mode « kotsu » : rien n'arrive dans la base sans une décision de la famille.
 
 Règles de l'essai, tenues ici et pas seulement promises : lecture seule ; ni messagerie, ni absences, ni notes, ni informations personnelles ;
-5 connexions par jour au plus ; arrêt et effacement au bout de 30 jours ; compte du parent seulement, jamais celui de l'enfant.
+5 connexions par jour au plus ; arrêt et effacement au bout de 30 jours ; compte du parent, ou celui de l'élève si le parent
+et l'élève l'acceptent tous les deux, en attendant l'accès parent.
 Aucun mot de passe : le QR code donne une clé propre à ce PC, renouvelée à chaque connexion et chiffrée par Windows (DPAPI).
 Ce module n'affiche JAMAIS de données personnelles.
 """
@@ -185,7 +186,7 @@ def _dpapi(donnees: bytes, chiffrer: bool) -> bytes:
 
 
 def lire_coffre() -> dict:
-    """{"debut", "mode", "cle"} ; vide si rien n'est relié. L'essai terminé est effacé tout de suite."""
+    """{"debut", "mode", "eleve", "cle"} ; vide si rien n'est relié. L'essai terminé est effacé tout de suite."""
     if not os.path.exists(_fichier("pronote.bin")):
         return {}
     with open(_fichier("pronote.bin"), "rb") as f:
@@ -239,8 +240,8 @@ def _pronotepy():
 
 # ---------------------------------------------------------------- connexion
 
-def controler_qr(texte: str) -> dict:
-    """Le contenu du QR code de Pronote, vérifié avant toute connexion."""
+def controler_qr(texte: str, eleve: bool = False) -> dict:
+    """Le contenu du QR code de Pronote, vérifié avant toute connexion. eleve : le parent et l'élève ont tous les deux accepté ce compte."""
     try:
         qr = json.loads(texte)
         url = urlparse(qr["url"])
@@ -249,8 +250,11 @@ def controler_qr(texte: str) -> dict:
         raise Refus("Ce QR code n'est pas celui de Pronote. Prenez celui qui s'affiche après le code à 4 chiffres.") from None
     if url.scheme != "https" or not url.hostname or url.username:
         raise Refus("L'adresse contenue dans ce QR code n'est pas sûre : rien n'a été envoyé.")
-    if not url.path.lower().endswith("parent.html"):
-        raise Refus("Ce QR code n'est pas celui d'un compte parent. L'essai se fait avec le compte du parent, jamais celui de l'enfant.")
+    page = url.path.lower()
+    if page.endswith("eleve.html") and not eleve:
+        raise Refus("C'est le QR code d'un compte élève. L'essai se fait avec le compte parent. En attendant, cochez « C'est le compte de l'élève » : le parent et l'élève doivent être d'accord.")
+    if not page.endswith("eleve.html" if eleve else "parent.html"):
+        raise Refus("Ce QR code n'est pas celui d'un compte " + ("élève. Décochez « C'est le compte de l'élève » si c'est celui du parent." if eleve else "parent."))
     return qr
 
 
@@ -262,17 +266,17 @@ def _garder(c: dict, client) -> None:
     ecrire_coffre(c)
 
 
-def relier(texte_qr: str, code: str, code_compte: str = "") -> object:
+def relier(texte_qr: str, code: str, code_compte: str = "", eleve: bool = False) -> object:
     """Première connexion, avec le QR code et le code à 4 chiffres choisi dans Pronote. Rend le client connecté."""
-    qr = controler_qr(texte_qr)
+    qr = controler_qr(texte_qr, eleve)
     if not re.fullmatch(r"\d{4}", code or ""):
         raise Refus("Tapez les 4 chiffres que vous venez de choisir dans Pronote.")
     P, ancien = _pronotepy(), lire_coffre()
-    c = {"debut": ancien.get("debut") or date.today().isoformat(), "mode": "essai"}   # relier de nouveau ne rallonge pas l'essai
+    c = {"debut": ancien.get("debut") or date.today().isoformat(), "mode": "essai", "eleve": eleve}   # relier de nouveau ne rallonge pas l'essai
     _compter()
     try:
         # skip_2fa : sans lui, pronotepy ouvrirait la page des informations personnelles, ce que l'essai interdit
-        client = P.ParentClient.qrcode_login(qr, code, "kotsu-" + uuid.uuid4().hex, account_pin=code_compte or None, device_name="KOTSU", skip_2fa=True)
+        client = (P.Client if eleve else P.ParentClient).qrcode_login(qr, code, "kotsu-" + uuid.uuid4().hex, account_pin=code_compte or None, device_name="KOTSU", skip_2fa=True)
     except (P.QRCodeDecryptError, UnicodeDecodeError):
         raise Refus("Le code à 4 chiffres ne correspond pas à ce QR code. Vérifiez-le, ou faites un nouveau QR code.") from None
     _garder(c, client)
@@ -286,15 +290,15 @@ def rouvrir(code_compte: str = "") -> object:
         raise PasRelie("Pronote n'est pas relié sur ce PC")
     P = _pronotepy()
     _compter()
-    client = P.ParentClient.token_login(**c["cle"], account_pin=code_compte or None, device_name="KOTSU")
+    client = (P.Client if c.get("eleve") else P.ParentClient).token_login(**c["cle"], account_pin=code_compte or None, device_name="KOTSU")
     _garder(c, client)
     return client
 
 
 def lire(client, start: date, end: date, ignorer=None) -> dict:
-    """{"students": [{"name", "homework", "schedule"}]}. client : un client pronotepy connecté (compte parent)."""
+    """{"students": [{"name", "homework", "schedule"}]}. client : un client pronotepy connecté (compte parent, ou élève)."""
     out = []
-    for e in _attr(client, "children", []) or [None]:   # un passage par enfant
+    for e in _attr(client, "children", []) or [None]:   # un passage par enfant ; compte élève : lui seul
         nom = (e or client.info).name
         if ignorer and ignorer(nom):
             continue
