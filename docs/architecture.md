@@ -78,14 +78,23 @@ Principes :
 | `scripts/ed_fetch.py` | client ENT : poignée de main GTK, connexion, double authentification (question de sécurité), devoirs, emploi du temps ; normalise vers un format commun |
 | `scripts/planner.py` | calcule les semaines : répartit les tâches dans les créneaux, applique les règles de [fonctionnel.md](fonctionnel.md) § 5 |
 | `scripts/calendrier.py` | jours fériés (calculés) et vacances scolaires (API officielle, copie de secours `calendrier_scolaire` dans `private_kv`) (0.25) |
-| `scripts/sync.py` | orchestre : lit réglages et ajouts dans Supabase, appelle l'ENT, calcule, écrit les semaines et le journal |
+| `scripts/sync.py` | orchestre : lit réglages et ajouts dans Supabase, appelle chaque ENT à part (`lire_ent`, 0.48), calcule, écrit les semaines et le journal |
 | `scripts/demo_data.py` | famille fictive : génère `site/demo.json`, et remplit la famille 0 de la base (0.37) |
 | `windows/installer.ps1` | installe Python si besoin, demande les identifiants, les chiffre, crée la tâche planifiée et le raccourci |
 | `windows/sync-windows.ps1` | lanceur : télécharge le code à jour du dépôt, déchiffre les identifiants en variables d'environnement, lance `sync.py` |
 
 Variables d'environnement lues par `sync.py` : `ED_USERNAME`, `ED_PASSWORD`, `SUPABASE_URL`,
 `SUPABASE_SERVICE_KEY`, `ED_INTERACTIVE` (1 = console ouverte : la question de sécurité peut être posée),
-`PLAN_TODAY` (tests), `ED_FAMILY` (facultatif, voir ci-dessous).
+`PLAN_TODAY` (tests), `ED_FAMILY` (facultatif, voir ci-dessous), `PRONOTE_FAMILY` (0.48, sans effet tant qu'aucun lecteur Pronote n'est installé).
+
+Deux ENT (0.48) : les enfants sont groupés par `source`, chaque groupe est lu dans son propre essai, EcoleDirecte en dernier (il peut poser une
+question). Un échec va dans `pannes` ; ses enfants gardent la copie `ed_cache`, qui porte maintenant la date de lecture de chacun (`lu_le`).
+Journal : `details.ents` (ENT lus) et `details.ent_pannes` (ENT muets). Erreur seulement si aucun n'a répondu un jour d'école.
+Un lecteur rend le format d'`ed_fetch` : `{"students": [{"name", "homework", "schedule"}]}`.
+
+Pronote (0.48, essai) : `scripts/pronote_fetch.py` (connexion par QR code avec `pronotepy`, clé renouvelée à chaque connexion, chiffrée par DPAPI dans
+`pronote.bin`, normalisation), `scripts/pronote_fenetre.py` (page servie sur 127.0.0.1, clé au hasard exigée à chaque demande), `windows/pronote.ps1`
+(installe `requirements-pronote.txt` dans un dossier à part). `fetch()` refuse tant que le coffre est en mode `essai` ; aucun écran ne permet le mode `kotsu`.
 
 Plusieurs familles (0.37) : `main()` appelle `synchro_famille()` pour chacune. La clé secrète passe outre la RLS : c'est la classe `Supa`
 qui limite chaque lecture à la famille et lui rattache chaque écriture. Les identifiants ENT du PC servent à une seule famille
@@ -151,7 +160,7 @@ idées `idea|<uuid>` ; objectif tenu dans la semaine `goal|<id du retour>|<lundi
 
 Un enfant dans `settings.famille.children` (0.35) : `id` (créé d'après le prénom, ne change plus), `name`, `meta` (« 13 ans · 4e »),
 `level` (`primaire` / `college` / `lycee`), `bedtime`, `bedtime_sport`, `theme`, `activities`, `ed_same_as` (même classe qu'un autre enfant), et :
-`source` (`"aucun"` = pas d'ENT ; absente = EcoleDirecte), `school_fallback` (heures d'école sans ENT, `{"1": ["8h30", "16h30"]}`,
+`source` (`"aucun"` = pas d'ENT ; `"pronote"`, pas encore proposé ; absente = EcoleDirecte), `school_fallback` (heures d'école sans ENT, `{"1": ["8h30", "16h30"]}`,
 1 = lundi), `added` (date d'ajout), `archived` (date d'archivage), `away` (périodes d'archivage passées, pour les défis d'équipe).
 Primaire (0.36) : `max_min` (minutes de devoirs au plus par soir), `coche` (`seul` / `parent`), `paper` (couleur du papier),
 `univers` (`"grands"` = écran des grands, dès le CM1 ; absent = atelier d'origami). Un pliage gagné est une ligne de `checks` :

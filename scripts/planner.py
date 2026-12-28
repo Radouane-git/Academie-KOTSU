@@ -35,6 +35,14 @@ CANCEL_RE = re.compile(r"(pas (de |d['’]\s?)?(cours|eps|sport|piscine)\b|cours
 BIG_EVAL_RE = re.compile(r"\b(DS|devoir surveill|2\s?h|bac blanc|brevet blanc)\b", re.I)
 
 
+ENTS = {"ed": "EcoleDirecte", "pronote": "Pronote"}
+
+
+def ent_nom(child: dict) -> str:
+    """Nom de l'ENT de l'enfant, vide s'il n'en a pas (0.48.0 ; source absente = EcoleDirecte)."""
+    return "" if child.get("source") == "aucun" else ENTS.get(child.get("source") or "ed", ENTS["ed"])
+
+
 # ---------------------------------------------------------------- temps
 
 def m(t: str | None, default: int | None = None) -> int | None:
@@ -97,7 +105,7 @@ class Day:
         self.d = d
         self.w = jsw(d)
         self.child = child
-        if off:   # vacances ou férié : journée libre, même si EcoleDirecte affiche des cours (choix du père, 30/11)
+        if off:   # vacances ou férié : journée libre, même si l'ENT affiche des cours (choix du père, 30/11)
             schedule = [c for c in schedule if c["date"] != d.isoformat()]
         lessons = sorted([c for c in schedule if c["date"] == d.isoformat() and c.get("start") and not c.get("cancelled")], key=lambda c: m(c["start"]))
         fb = (child.get("school_fallback") or {}).get(str(self.w))
@@ -398,7 +406,7 @@ def build_week(cfg: dict, monday: date, data_by_child: dict, extras: list[dict],
         extra_hw = [h for h in extra_hw if h not in dup_extra]
         for h in dup_extra:
             week["notes"].append([f"{child['name']} : évaluation saisie deux fois",
-                                  f"« {h['subject']} » du {long_fr(date.fromisoformat(h['due'])).lower()} est déjà dans EcoleDirecte : la saisie manuelle est ignorée (vous pouvez la supprimer)."])
+                                  f"« {h['subject']} » du {long_fr(date.fromisoformat(h['due'])).lower()} est déjà dans {ent_nom(child) or 'l’ENT'} : la saisie manuelle est ignorée (vous pouvez la supprimer)."])
         # libellés déjà prévus les jours passés (semaine en cours figée)
         past_labels = set()
         if frozen:
@@ -534,7 +542,7 @@ def build_week(cfg: dict, monday: date, data_by_child: dict, extras: list[dict],
             dup = [x for x in fresh if x in prev_due]
             if dup:
                 week["notes"].append([f"{child['name']} : devoirs identiques à la semaine passée",
-                                      "À vérifier sur EcoleDirecte (copier-coller du professeur ?) : " + " ; ".join(dup[:4])])
+                                      f"À vérifier {'sur ' + ent_nom(child) + ' ' if ent_nom(child) else ''}(copier-coller du professeur ?) : " + " ; ".join(dup[:4])])
     overflow_notes(week, names)
     return week
 
@@ -672,6 +680,7 @@ def layout_day(day: Day, cid: str, cfg: dict, chore: str, tomorrow_subjects: lis
     B: list[dict] = []
     key = day.d.isoformat()
     ids: dict[str, int] = {}
+    agenda = ("agenda " + ent_nom(next((c for c in cfg.get("children") or [] if c["id"] == cid), {}))).strip()   # « agenda » seul sans ENT (0.48.0)
 
     def add(t: int, k: str, l: str, d: str = "", extra: dict | None = None):
         b = {"t": fmt(t), "k": k, "l": l}
@@ -800,7 +809,7 @@ def layout_day(day: Day, cid: str, cfg: dict, chore: str, tomorrow_subjects: lis
             else:
                 add(t, "org", "Relire les cours d’avant les vacances (15 min)", "Les dernières leçons de chaque matière : un coup d’œil pour être prêt demain.")
             t += 15
-            add(t, "org", "Préparer le sac de la rentrée (15 min)", "Demain, c’est la rentrée : agenda EcoleDirecte, devoirs pour demain, trousse complète, affaires de sport si besoin.")
+            add(t, "org", "Préparer le sac de la rentrée (15 min)", f"Demain, c’est la rentrée : {agenda}, devoirs pour demain, trousse complète, affaires de sport si besoin.")
             t += 15
         elif has_rel:
             add(t, "rel", "Relire les leçons", extra=rel_extra)
@@ -808,7 +817,7 @@ def layout_day(day: Day, cid: str, cfg: dict, chore: str, tomorrow_subjects: lis
         if day.rentree:
             pass   # sac déjà prévu ci-dessus
         elif jsw(day.d) == 0:
-            add(t, "org", "Préparer la semaine (15 min)", "Agenda EcoleDirecte, devoirs pour lundi, sac prêt.")
+            add(t, "org", "Préparer la semaine (15 min)", f"A{agenda[1:]}, devoirs pour lundi, sac prêt.")
             t += 15
         elif tomorrow_subjects:
             add(t, "org", "Préparer le sac de demain")

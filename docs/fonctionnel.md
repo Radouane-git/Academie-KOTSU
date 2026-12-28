@@ -358,6 +358,8 @@ les jours à venir sont recalculés à chaque synchronisation.
   dernière lecture (copie `ed_cache` dans `private_kv`), recalcule le planning avec les missions ajoutées à la main, et le dit :
   fenêtre du PC, Parents → Semaine (« EcoleDirecte n'a pas répondu », avec la date de la dernière lecture) et pied de page.
   Première fois, sans copie : relecture des plannings enregistrés. Un jour d'école, un échec reste un échec.
+- **Deux ENT dans la même famille** (0.48) : chacun est lu à part. Si un seul répond, même un jour d'école, le planning est recalculé ; les enfants de
+  l'autre gardent leurs devoirs connus, et Parents → Semaine nomme l'ENT muet. Partout, l'appli écrit le nom de l'ENT de l'enfant, ou aucun.
 - **Horaires des vacances** (0.26.1) : les jours de vacances scolaires, **lever à 9h30** (le travail commence 45 minutes
   après) et **coucher à 23h30** (« Écrans coupés » 45 minutes avant), pour tous les enfants. Le coucher tardif vaut
   seulement les soirs suivis d'un jour de vacances : **la veille de la rentrée, le coucher habituel revient**. Un jour

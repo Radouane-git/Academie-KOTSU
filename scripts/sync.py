@@ -1,4 +1,4 @@
-"""Synchronisation : EcoleDirecte -> planificateur -> Supabase.
+"""Synchronisation : ENT (EcoleDirecte, Pronote) -> planificateur -> Supabase.
 
 Variables d'environnement (secrets GitHub) :
   ED_USERNAME, ED_PASSWORD        identifiants EcoleDirecte du compte parent
@@ -7,6 +7,7 @@ Variables d'environnement (secrets GitHub) :
 Optionnel :
   ED_MFA_ANSWERS                  JSON {"question": "réponse"} (sinon : posée dans la fenêtre de la synchro)
   PLAN_TODAY                      date forcée (tests), format AAAA-MM-JJ
+  PRONOTE_FAMILY                  famille dont ce PC lit Pronote (0.48.0 ; jamais donnée par le lanceur : Pronote est en essai, hors de la base)
 
 Le dépôt et les journaux GitHub Actions sont publics : ce script n'affiche
 que des messages génériques et des compteurs, jamais de données personnelles.
@@ -30,6 +31,16 @@ sys.path.insert(0, os.path.dirname(__file__))
 import calendrier  # noqa: E402
 import ed_fetch  # noqa: E402
 import planner  # noqa: E402
+
+try:
+    import pronote_fetch  # noqa: E402 : lecteur Pronote, en essai (0.48.0)
+except ImportError:
+    pronote_fetch = None
+
+# Les ENT que la synchro sait distinguer (0.48.0). Chacun est lu à part : une panne chez l'un n'arrête pas l'autre.
+# EcoleDirecte en dernier : il peut attendre une réponse dans la fenêtre.
+ENTS = planner.ENTS
+ORDRE = ("pronote", "ed")
 
 
 class Supa:
@@ -100,7 +111,7 @@ def _formes(v: str) -> set[str]:
 
 
 def masquer(x):
-    """Remplace par « *** » les identifiants EcoleDirecte et la clé secrète, partout : texte, listes, dictionnaires (0.41.0).
+    """Remplace par « *** » les identifiants de l'ENT et la clé secrète, partout : texte, listes, dictionnaires (0.41.0).
     Le dossier de l'utilisateur du PC (il contient souvent un nom) devient « ~ »."""
     if isinstance(x, dict):
         return {k: masquer(v) for k, v in x.items()}
@@ -111,6 +122,7 @@ def masquer(x):
     formes = {f for k in ("ED_USERNAME", "ED_PASSWORD", "SUPABASE_SERVICE_KEY") for f in _formes(os.environ.get(k) or "")}
     for f in sorted(formes, key=len, reverse=True):   # le plus long d'abord : jamais un morceau oublié
         x = re.sub(re.escape(f), "***", x, flags=re.I)
+    x = re.sub(r"[\w.-]+\.index-education\.net[^\s'\"]*", "***", x, flags=re.I)   # l'adresse Pronote désigne l'établissement (0.48.0)
     maison = os.path.expanduser("~")
     if len(maison) > 3:
         x = re.sub(re.escape(maison), "~", x, flags=re.I)
@@ -189,12 +201,22 @@ def _mots(t: str) -> str:
 
 
 def utilise_ent(child: dict) -> bool:
-    """L'enfant a-t-il ses devoirs dans EcoleDirecte ? (source absente = EcoleDirecte, comme avant la 0.35)"""
+    """L'enfant a-t-il ses devoirs dans un ENT ? (source absente = EcoleDirecte, comme avant la 0.35)"""
     return not child.get("archived") and child.get("source") != "aucun"
 
 
+def ent_de(child: dict) -> str:
+    """L'ENT où lire cet enfant : « pronote », sinon « ed »."""
+    return "pronote" if child.get("source") == "pronote" else "ed"
+
+
+def noms(ents) -> str:
+    """« EcoleDirecte », « Pronote » ou « EcoleDirecte et Pronote »."""
+    return " et ".join(ENTS[e] for e in ENTS if e in ents)
+
+
 def enfants_lus(children: list[dict]) -> list[dict]:
-    """Comptes à lire : les enfants affichés qui ont EcoleDirecte, et ceux dont le compte sert à un frère ou une sœur
+    """Comptes à lire : les enfants affichés qui ont un ENT, et ceux dont le compte sert à un frère ou une sœur
     (« ed_same_as »), même archivés."""
     besoin = {c.get("ed_same_as") for c in children if utilise_ent(c)}
     return [c for c in children if utilise_ent(c) or c["id"] in besoin]
@@ -202,7 +224,7 @@ def enfants_lus(children: list[dict]) -> list[dict]:
 
 def donnees_par_enfant(children: list[dict], lus: dict) -> dict:
     """Devoirs et cours de chaque enfant affiché : les siens, sinon ceux du frère ou de la sœur de la même classe.
-    Archivé ou sans EcoleDirecte : rien."""
+    Archivé ou sans ENT : rien."""
     out = {}
     for c in children:
         if utilise_ent(c):
@@ -213,7 +235,7 @@ def donnees_par_enfant(children: list[dict], lus: dict) -> dict:
 
 
 def garder_connus(lus: dict, copie: dict, ids: list[str]) -> None:
-    """Un jour de vacances, EcoleDirecte peut répondre à moitié (élève absent, liste vide). Un enfant dont les devoirs
+    """Un jour de vacances, l'ENT peut répondre à moitié (élève absent, liste vide). Un enfant dont les devoirs
     ou les cours reviennent vides garde ceux de la copie."""
     for cid in ids:
         old = copie.get(cid)
@@ -263,7 +285,7 @@ def _libelle(h: dict) -> str:
 
 
 def devoirs_depuis_planning(cfg: dict, existing: dict, extras: list[dict]) -> dict:
-    """Relit les devoirs EcoleDirecte déjà inscrits dans les plannings enregistrés (« à rendre », évaluations, cours).
+    """Relit les devoirs de l'ENT déjà inscrits dans les plannings enregistrés (« à rendre », évaluations, cours).
     Sert une seule fois, la première vacance qui suit la mise en place de la copie « ed_cache ».
     On retire ce qui vient d'ailleurs : missions ajoutées à la main et tâches récurrentes."""
     out = {}
@@ -339,6 +361,7 @@ def menage(db: Supa) -> None:
 def main() -> int:
     """Une famille après l'autre : un échec chez l'une n'arrête pas les autres.
     Les identifiants EcoleDirecte de ce PC servent à une seule famille : ED_FAMILY, sinon la famille marquée « ent » (jamais la famille de démo).
+    Pronote : seulement la famille nommée par PRONOTE_FAMILY, et seulement si le lecteur est installé (0.48.0).
     Elle passe en dernier, car sa synchro peut attendre une réponse dans la fenêtre."""
     db = Supa(os.environ["SUPABASE_URL"], os.environ["SUPABASE_SERVICE_KEY"])
     toutes = familles(db)
@@ -350,20 +373,27 @@ def main() -> int:
     if a_acces not in vraies and a_acces != "aucune":
         print("ED_FAMILY ne correspond à aucune famille de la base.")
         return 1
+    a_pronote = os.environ.get("PRONOTE_FAMILY") if pronote_fetch else None
+    if pronote_fetch:
+        try:
+            pronote_fetch.lire_coffre()   # un essai de plus de 30 jours est effacé, même si personne ne rouvre la fenêtre « Relier Pronote »
+        except Exception as e:  # noqa: BLE001
+            print(f"Essai Pronote non relu ({type(e).__name__}).")
     codes = []
     for i, (f, demo, _) in enumerate(sorted(toutes, key=lambda x: x[0] == a_acces), 1):
         if len(toutes) > 1:
             print(f"--- Synchro {i} sur {len(toutes)}" + (" (démo)" if demo else ""))
         fdb = db.pour(f)
+        acces = {e for e, x in (("ed", a_acces), ("pronote", a_pronote)) if x == f and not demo}
         if f == a_acces:
             if any(codes) and _console_visible():
                 out, _ = _console()
                 out.write("\nAttention : le planning d'une autre famille n'a pas pu être recalculé (raison : table sync_log dans Supabase).\n")
                 out.flush()
-            codes.append(synchro_famille(fdb))
+            codes.append(synchro_famille(fdb, acces))
             continue
         try:
-            codes.append(synchro_famille(fdb, acces_ent=False, demo=demo))
+            codes.append(synchro_famille(fdb, acces, demo=demo))
         except Exception as e:  # noqa: BLE001 : la famille suivante doit passer quand même
             log(fdb, "error", f"Planning non recalculé ({type(e).__name__}).", {"trace": _trace()})
             codes.append(1)
@@ -371,8 +401,24 @@ def main() -> int:
     return max(codes)
 
 
-def synchro_famille(db: Supa, acces_ent: bool = True, demo: bool = False) -> int:
-    """Synchro d'une famille. acces_ent=False : ce PC n'a pas ses identifiants, seules ses missions ajoutées sont planifiées.
+def lire_ent(ent: str, db: Supa, start: date, end: date, answers: dict, interactive: bool, ignorer) -> dict:
+    """Une lecture d'un ENT. Même format pour tous : {"students": [{"name", "homework", "schedule"}], …}."""
+    if ent == "pronote":
+        return pronote_fetch.fetch(start.isoformat(), end.isoformat(), ignorer=ignorer)
+    return asyncio.run(ed_fetch.fetch(
+        os.environ["ED_USERNAME"].strip(), os.environ["ED_PASSWORD"].strip("\r\n"), start.isoformat(), end.isoformat(),
+        answers, db.kv("ed_device"), db.kv("ed_qcm"), ask=ask_console if interactive else None, ignorer=ignorer))
+
+
+def dates_lues(cache: dict) -> dict:
+    """Date de la dernière vraie lecture de chaque ENT gardée dans la copie (avant la 0.48.0 : une seule date, celle d'EcoleDirecte)."""
+    if "lu_le" in cache:
+        return dict(cache["lu_le"])
+    return {"ed": cache["saved"]} if cache.get("saved") and not cache.get("reconstruit") else {}
+
+
+def synchro_famille(db: Supa, acces: set[str] | frozenset[str] = frozenset({"ed"}), demo: bool = False) -> int:
+    """Synchro d'une famille. acces : les ENT dont ce PC a les identifiants pour elle ; vide : seules ses missions ajoutées sont planifiées.
     demo=True : famille fictive, devoirs inventés par demo_data.py, aucune connexion."""
     today = date.fromisoformat(os.environ["PLAN_TODAY"]) if os.environ.get("PLAN_TODAY") else date.today()
     if demo:
@@ -380,18 +426,18 @@ def synchro_famille(db: Supa, acces_ent: bool = True, demo: bool = False) -> int
         demo_data.remplir_0(db, today)
     settings = {r["key"]: r["value"] for r in db.get("settings")}
     cfg = settings.get("famille")
-    if not acces_ent and not (cfg and any(not c.get("archived") for c in cfg.get("children") or [])):
+    if not acces and not (cfg and any(not c.get("archived") for c in cfg.get("children") or [])):
         print("Pas encore d'enfant : rien à planifier.")   # famille qui vient d'arriver, ce n'est pas une erreur
         return 0
     if not cfg:
         log(db, "error", "Réglages « famille » absents : importez l’historique ou les réglages depuis la page.")
         return 1
 
-    # 0.35 : enfants archivés (rien n'est effacé, la synchro les ignore) et enfants sans EcoleDirecte (missions à la main)
+    # 0.35 : enfants archivés (rien n'est effacé, la synchro les ignore) et enfants sans ENT (missions à la main)
     famille = [dict(c, _rang=i) for i, c in enumerate(cfg["children"])]
     actifs = [c for c in famille if not c.get("archived")]
-    a_lire = enfants_lus(famille) if acces_ent else []
-    sans_acces = [] if acces_ent or demo else [c["name"] for c in enfants_lus(famille)]
+    a_lire = [c for c in enfants_lus(famille) if ent_de(c) in acces]
+    sans_acces = [] if demo else [c for c in enfants_lus(famille) if ent_de(c) not in acces]
     cfg = dict(cfg, children=actifs)
 
     monday = today - timedelta(days=today.weekday())
@@ -423,11 +469,13 @@ def synchro_famille(db: Supa, acces_ent: bool = True, demo: bool = False) -> int
 
     existing = {r["week_start"]: r for r in db.get("plans", "select=week_start,source,data")}
 
-    # Pendant les vacances scolaires, EcoleDirecte est parfois fermé (erreur 70018 à la connexion), parfois ouvert :
+    # Pendant les vacances scolaires, l'ENT est parfois fermé (EcoleDirecte : erreur 70018 à la connexion), parfois ouvert :
     # on essaie à chaque synchro (0.35.1). Fermé, ce n'est pas une panne : on garde les devoirs déjà récupérés
     # et on planifie les missions ajoutées à la main.
-    vacances, ed_ferme = off.get(today.isoformat(), {}).get("k") == "vac", False
-    res, ed_source, ed_question, ed_erreur, ed_lu_le = None, "", False, "", None
+    # Un jour d'école (0.48.0) : si un ENT répond et pas l'autre, on fait pareil pour celui qui manque. Si aucun ne répond, c'est une erreur.
+    vacances = off.get(today.isoformat(), {}).get("k") == "vac"
+    lus, pannes = {}, {}   # par ENT : ce qu'il a répondu, ou son échec
+    ed_source, ed_question, ed_lu_le = "", False, None
     extras = db.get("extras", f"select=*&due=gte.{start.isoformat()}")
     annul_ko = False
     try:
@@ -436,59 +484,63 @@ def synchro_famille(db: Supa, acces_ent: bool = True, demo: bool = False) -> int
         cancellations, annul_ko = [], True
         print(f"Cours annulés non lus ({type(e).__name__}) : bloc SQL v0.37.1 à lancer ?")
 
-    interactive = acces_ent and _console_visible()   # une seule famille pose des questions dans la fenêtre
+    interactive = "ed" in acces and _console_visible()   # une seule famille pose des questions dans la fenêtre
     data_by_child, unmatched, introuvables = {}, 0, []
     if demo:
         data_by_child = demo_data.devoirs_0(weeks)
     elif not a_lire:
         _update_windows_runner()
-        print("Aucun enfant n'utilise EcoleDirecte : pas de connexion, seules les missions ajoutées sont planifiées.")
+        print("Aucun ENT à lire : pas de connexion, seules les missions ajoutées sont planifiées.")
     else:
-        autres = [c for c in famille if c not in a_lire]   # archivés, ou sans EcoleDirecte : leur compte n'est pas ouvert
+        for ent in ORDRE:
+            siens = [c for c in a_lire if ent_de(c) == ent]
+            if not siens:
+                continue
+            autres = [c for c in famille if c not in siens]   # archivés, sans ENT, ou lus dans un autre : leur compte n'est pas ouvert
 
-        def ignorer(nom: str) -> bool:
-            return not match_child(a_lire, nom) and bool(match_child(autres, nom))
-        try:
+            def ignorer(nom: str) -> bool:
+                return not match_child(siens, nom) and bool(match_child(autres, nom))
             try:
-                res = asyncio.run(ed_fetch.fetch(
-                    os.environ["ED_USERNAME"].strip(), os.environ["ED_PASSWORD"].strip("\r\n"), start.isoformat(), end.isoformat(),
-                    answers, db.kv("ed_device"), db.kv("ed_qcm"), ask=ask_console if interactive else None, ignorer=ignorer))
-            except Exception as e:  # noqa: BLE001
-                if not vacances:
-                    raise
-                ed_ferme = True   # fermé pendant les vacances : ce n'est pas une panne, on garde la copie
-                ed_question = isinstance(e, ed_fetch.NeedMFA)
-                ed_erreur = f"{type(e).__name__} : {_sans_secret(e)}"
-                print(f"Vacances scolaires : EcoleDirecte ne répond pas ({type(e).__name__}).")
-        except ed_fetch.NeedMFA:
-            log(db, "mfa", QUESTION)   # ni la question ni les réponses : la famille lit ce journal (0.41.1)
-            if interactive:
-                pause_console("La question n'a pas pu être validée. Relancez « Synchro planning ».")
-            return 2
-        except Exception as e:  # noqa: BLE001
-            msg = _sans_secret(e)
-            log(db, "error", f"Connexion ou lecture EcoleDirecte impossible ({type(e).__name__} : {msg}).",
-                {"trace": _trace()})
+                res = lire_ent(ent, db, start, end, answers, interactive, ignorer)
+            except Exception as e:  # noqa: BLE001 : l'autre ENT doit être lu quand même
+                pannes[ent] = {"e": e, "msg": _sans_secret(e), "trace": _trace()}
+                print(f"{'Vacances scolaires : ' if vacances else ''}{ENTS[ent]} ne répond pas ({type(e).__name__}).")
+                continue
+            lus[ent] = res
+            eux = {}
+            for st in res["students"]:
+                if ignorer(st["name"]):
+                    continue   # pas une anomalie
+                cid = match_child(siens, st["name"])
+                if not cid and len(res["students"]) == 1 and len(famille) == 1:
+                    cid = siens[0]["id"]
+                if not cid:
+                    unmatched += 1
+                    continue
+                eux[cid] = {"homework": st["homework"], "schedule": st["schedule"]}
+            data_by_child.update(eux)
+        ed_question = bool(pannes.get("ed")) and isinstance(pannes["ed"]["e"], ed_fetch.NeedMFA)
+
+        if pannes and not lus and not vacances:
+            # un jour d'école et rien n'a pu être lu : une vraie panne, on ne touche pas au planning
+            if ed_question:
+                log(db, "mfa", QUESTION)   # ni la question ni les réponses : la famille lit ce journal (0.41.1)
+                if interactive:
+                    pause_console("La question n'a pas pu être validée. Relancez « Synchro planning ».")
+                return 2
+            quoi, dit = noms(pannes), " ; ".join(f"{type(x['e']).__name__} : {x['msg']}" for x in pannes.values())
+            log(db, "error", f"Connexion ou lecture {quoi} impossible ({dit}).", {"trace": "\n".join(x["trace"] for x in pannes.values()), "ent_pannes": list(pannes)})
             # Pile d'appels sans valeurs : seulement fichiers / lignes / types d'erreur
-            for fr in traceback.extract_tb(e.__traceback__)[-6:]:
-                print(f"  à {os.path.basename(fr.filename)}:{fr.lineno} dans {fr.name}")
+            for x in pannes.values():
+                for fr in traceback.extract_tb(x["e"].__traceback__)[-6:]:
+                    print(f"  à {os.path.basename(fr.filename)}:{fr.lineno} dans {fr.name}")
             if interactive:
-                pause_console(f"La connexion à EcoleDirecte n'a pas fonctionné : {msg}\nVérifiez les devoirs directement dans l'appli EcoleDirecte, puis relancez « Synchro planning ».")
+                pause_console(f"La connexion à {quoi} n'a pas fonctionné : {dit if len(pannes) > 1 else next(iter(pannes.values()))['msg']}\n"
+                              f"Vérifiez les devoirs directement dans l'appli {quoi}, puis relancez « Synchro planning ».")
             return 1
 
-    if ed_ferme:
-        # copie des devoirs de la dernière synchro réussie ; à défaut (première fois), relecture des plannings déjà enregistrés
-        cache = db.kv("ed_cache")
-        if cache and cache.get("children"):
-            data_by_child = cache["children"]
-            ed_source = "copie du " + str(cache.get("saved", "?"))
-            ed_lu_le = None if cache.get("reconstruit") else cache.get("saved")   # date de la dernière vraie lecture
-        else:
-            data_by_child = devoirs_depuis_planning(dict(cfg, children=a_lire), existing, extras)
-            db.set_kv("ed_cache", {"saved": today.isoformat(), "reconstruit": True, "children": data_by_child})
-            ed_source = "planning enregistré"
-        print(f"Vacances scolaires : devoirs déjà connus gardés ({ed_source}).")
-    elif res:
+    if "ed" in lus:
+        res = lus["ed"]
         db.set_kv("ed_device", res.get("device_state"))
         if res.get("answered"):
             q, a = res["answered"]
@@ -499,28 +551,35 @@ def synchro_famille(db: Supa, acces_ent: bool = True, demo: bool = False) -> int
                 db.vider("mfa_answers")
             except Exception as e:  # noqa: BLE001 : on réessaiera à la prochaine synchro
                 print(f"Réponse de sécurité pas encore effacée ({type(e).__name__}).")
-        _update_windows_runner()
         db.set_kv("ed_qcm", res.get("qcm_state"))
+    if lus:
+        _update_windows_runner()
 
-        for st in res["students"]:
-            cid = match_child(a_lire, st["name"])
-            if ignorer(st["name"]):
-                continue   # pas une anomalie
-            if not cid and len(res["students"]) == 1 and len(famille) == 1:
-                cid = a_lire[0]["id"]
-            if not cid:
-                unmatched += 1
-                continue
-            data_by_child[cid] = {"homework": st["homework"], "schedule": st["schedule"]}
-        # enfants sans compte EcoleDirecte distinct (ex. jumeaux) : « ed_same_as »
-        for c in a_lire:
+    if lus or pannes:
+        cache = db.kv("ed_cache") or {}   # copie des devoirs de la dernière lecture réussie, tous ENT confondus
+        copie, lu_le = cache.get("children") or {}, dates_lues(cache)
+        reussis = [c for c in a_lire if ent_de(c) in lus]
+        rates = [c for c in a_lire if ent_de(c) in pannes]
+        # enfants sans compte distinct (ex. jumeaux) : « ed_same_as »
+        for c in reussis:
             if c["id"] not in data_by_child and c.get("ed_same_as") in data_by_child:
                 data_by_child[c["id"]] = data_by_child[c["ed_same_as"]]
         if vacances:
-            garder_connus(data_by_child, (db.kv("ed_cache") or {}).get("children") or {}, [c["id"] for c in a_lire])
-        introuvables = [c["name"] for c in actifs if utilise_ent(c) and c["id"] not in data_by_child]
-        # copie pour les prochaines vacances (privée : table sans accès depuis le site)
-        db.set_kv("ed_cache", {"saved": today.isoformat(), "children": data_by_child})
+            garder_connus(data_by_child, copie, [c["id"] for c in reussis])
+        introuvables = [c for c in actifs if c in reussis and utilise_ent(c) and c["id"] not in data_by_child]
+        relu = False
+        if rates:
+            # copie de la dernière lecture réussie ; à défaut (première fois), relecture des plannings déjà enregistrés
+            relu = not copie
+            anciens = devoirs_depuis_planning(dict(cfg, children=rates), existing, extras) if relu else copie
+            data_by_child.update({c["id"]: anciens[c["id"]] for c in rates if c["id"] in anciens})
+            ed_lu_le = min((lu_le.get(e) or "" for e in pannes)) or None   # la plus ancienne ; aucune date si l'une manque
+            ed_source = "planning enregistré" if relu else "copie du " + str(cache.get("saved", "?"))
+            print(f"Devoirs déjà connus gardés ({ed_source}).")
+        if lus or relu:
+            # copie pour les prochaines pannes ou vacances (privée : table sans accès depuis le site)
+            lu_le = {e: d for e, d in {**lu_le, **{e: today.isoformat() for e in lus}}.items() if any(ent_de(c) == e for c in a_lire)}
+            db.set_kv("ed_cache", {"saved": today.isoformat(), "lu_le": lu_le, "children": data_by_child, **({} if lus else {"reconstruit": True})})
 
     data_by_child = donnees_par_enfant(famille, data_by_child)
 
@@ -532,16 +591,16 @@ def synchro_famille(db: Supa, acces_ent: bool = True, demo: bool = False) -> int
                                   prev_week=prev and prev["data"], today=today,
                                   frozen=cur and cur["data"], cancellations=cancellations, off=off)
         week["calendrier"] = cal_info
-        for nom in introuvables:
-            week["notes"].append([f"{nom} : introuvable dans EcoleDirecte",
-                                  "Aucun élève de votre compte EcoleDirecte ne porte ce prénom : ses devoirs ne sont pas lus. "
+        for c in introuvables:
+            week["notes"].append([f"{c['name']} : introuvable dans {ENTS[ent_de(c)]}",
+                                  f"Aucun élève de votre compte {ENTS[ent_de(c)]} ne porte ce prénom : ses devoirs ne sont pas lus. "
                                   "Vérifiez le prénom dans Paramètres → Enfants."])
         if annul_ko:
             week["notes"].append(["Cours annulés sur le site : non pris en compte",
                                   "La synchro n'a pas pu les lire. La personne qui gère l'Académie doit lancer le dernier bloc SQL dans Supabase."])
-        for nom in sans_acces:
-            week["notes"].append([f"{nom} : EcoleDirecte pas encore relié",
-                                  "Ses devoirs ne sont pas lus : le PC de la synchro n'a pas vos identifiants EcoleDirecte. "
+        for c in sans_acces:
+            week["notes"].append([f"{c['name']} : {ENTS[ent_de(c)]} pas encore relié",
+                                  f"Ses devoirs ne sont pas lus : le PC de la synchro n'a pas vos identifiants {ENTS[ent_de(c)]}. "
                                   "En attendant, ajoutez ses missions à la main."])
         if cal_state == "absent":
             week["notes"].append(["Calendrier des vacances indisponible",
@@ -585,24 +644,32 @@ def synchro_famille(db: Supa, acces_ent: bool = True, demo: bool = False) -> int
     n_hw = sum(len(v["homework"]) for v in data_by_child.values())
     n_x = sum(1 for e in extras if e["due"] >= today.isoformat())
     if not a_lire:
-        log(db, "ok", ("Démo : données fictives" if demo else "Planning recalculé avec vos missions ajoutées (EcoleDirecte non utilisé)") + f", semaines {', '.join(written)}.",
+        log(db, "ok", ("Démo : données fictives" if demo else "Planning recalculé avec vos missions ajoutées (aucun ENT lu)") + f", semaines {', '.join(written)}.",
             {"ed": "aucun", "demo": demo, "missions_manuelles": n_x, "calendrier": cal_state, "jours_sans_cours": len(off)})
         if interactive:
-            pause_console("Le planning est à jour avec vos missions ajoutées. Aucun enfant n'utilise EcoleDirecte.")
+            pause_console("Le planning est à jour avec vos missions ajoutées. Aucun ENT n'est lu.")
         return 0
     if ed_question:   # EcoleDirecte est ouvert mais attend une réponse : le planning est à jour, la question reste signalée
         log(db, "mfa", QUESTION)
         if interactive:
             pause_console("La question n'a pas pu être validée. Relancez « Synchro planning ».")
         return 2
-    if ed_ferme:
-        log(db, "ok", f"Vacances scolaires : EcoleDirecte n'a pas répondu (un essai). Planning recalculé avec {n_hw} devoirs gardés et vos missions ajoutées, semaines {', '.join(written)}.",
-            {"ed": "ferme_vacances", "ed_erreur": ed_erreur, "devoirs_lus_le": ed_lu_le, "devoirs_depuis": ed_source, "missions_manuelles": n_x, "calendrier": cal_state, "jours_sans_cours": len(off)})
+    if pannes:
+        quoi, pluriel = noms(pannes), len(pannes) > 1
+        pas = f"{quoi} n'{'ont' if pluriel else 'a'} pas répondu"
+        erreurs = " ; ".join(f"{type(x['e']).__name__} : {x['msg']}" for x in pannes.values())
+        log(db, "ok", ("Vacances scolaires : " if vacances else "") + f"{pas} (un essai)." + (f" {noms(lus)} : lu." if lus else "")
+            + f" Planning recalculé avec {n_hw} devoirs{'' if lus else ' gardés'} et vos missions ajoutées, semaines {', '.join(written)}.",
+            {"ed": "ferme_vacances" if vacances else "panne", "ed_erreur": erreurs, "ent_pannes": list(pannes), "ents": list(lus),
+             "devoirs_lus_le": ed_lu_le, "devoirs_depuis": ed_source, "missions_manuelles": n_x, "calendrier": cal_state, "jours_sans_cours": len(off),
+             **({} if vacances else {"trace": "\n".join(x["trace"] for x in pannes.values())})})
         if interactive:
-            pause_console("La connexion à EcoleDirecte n'a pas fonctionné (il est souvent fermé pendant les vacances).\nVérifiez directement dans l'appli EcoleDirecte s'il y a de nouveaux devoirs.\nDans l'Académie, les devoirs déjà connus sont gardés et vos missions ajoutées sont planifiées.")
+            pause_console(f"La connexion à {quoi} n'a pas fonctionné" + (" (il est souvent fermé pendant les vacances)" if vacances and not pluriel else "")
+                          + f".\nVérifiez directement dans l'appli {quoi} s'il y a de nouveaux devoirs.\n"
+                          "Dans l'Académie, les devoirs déjà connus sont gardés et vos missions ajoutées sont planifiées.")
         return 0
     log(db, "ok", f"Synchronisation réussie : {n_hw} devoirs lus, semaines {', '.join(written)}.",
-        {"students": len(res["students"]), "unmatched": unmatched, "shapes": res.get("shapes"),
+        {"students": sum(len(x["students"]) for x in lus.values()), "unmatched": unmatched, "shapes": (lus.get("ed") or {}).get("shapes"), "ents": list(lus),
          "calendrier": cal_state, "jours_sans_cours": len(off)})
     if interactive:
         pause_console(f"Synchronisation réussie : {n_hw} devoirs lus. Le planning est à jour.")

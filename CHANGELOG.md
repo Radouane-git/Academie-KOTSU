@@ -5,6 +5,20 @@ Numérotation : `MAJEUR.MINEUR.CORRECTIF` (ex. 0.2.1).
 - **mineur** (0.**2**.0) : une nouveauté (un réglage, un écran, une règle de planning) ;
 - **majeur** (**1**.0.0) : la version jugée stable après plusieurs semaines d'usage réel.
 
+## [0.48.0] – 2026-12-28
+
+**Chaque ENT est lu à part, et nommé par son vrai nom. Pronote : premier essai privé, sur le PC.** Aucun bloc SQL. Rien ne change pour une famille dont tous les enfants sont sur EcoleDirecte.
+- **Une panne chez l'un n'arrête plus l'autre** : si un ENT ne répond pas, l'autre est lu, le planning est recalculé, et les devoirs déjà connus sont gardés.
+  Parents → Semaine dit lequel n'a pas répondu, et la date de sa dernière lecture. Si aucun ne répond un jour d'école, c'est toujours une erreur.
+- **Le nom de l'ENT suit l'enfant** : emploi du temps, alertes, réglages, pied de page. « EcoleDirecte » n'est plus écrit d'office.
+- **Enfant sans ENT** : « Préparer la semaine » et « Préparer le sac de la rentrée » parlent de l'agenda, plus d'« agenda EcoleDirecte ».
+- **Fenêtre « Relier Pronote »** (PC Windows, à installer à part) : le parent colle son QR code Pronote et tape le code à 4 chiffres, jamais son mot de passe.
+  La clé reçue est chiffrée par Windows. Lecture seule des devoirs, évaluations et cours ; 5 connexions par jour au plus ; tout s'efface après 30 jours,
+  ou d'un bouton. **Rien n'est envoyé dans KOTSU** : la synchro refuse de lire Pronote pendant l'essai, et l'appli l'affiche toujours « Bientôt ».
+- Accès non officiel, que l'éditeur de Pronote déconseille : essai privé, avec l'accord écrit de la famille.
+- Une évaluation Pronote prend son sujet dans le contenu du cours ; sans sujet, « sujet pas encore indiqué ».
+- Tests : `simulation_deux_ent.py`, `recette_deux_ent.py`, `simulation_pronote.py`, `recette_pronote.py` (nouveaux).
+
 ## [0.47.0] – 2026-12-27
 
 **Une page claire pour les conseils aux parents.** Aucun bloc SQL. Les 11 textes ne changent pas.

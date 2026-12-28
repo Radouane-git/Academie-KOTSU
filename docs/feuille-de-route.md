@@ -4,6 +4,7 @@
 
 Fait en 0.35.0 : ajouter, modifier et archiver un enfant depuis Paramètres (EcoleDirecte, ou aucune source), de la 6e à la terminale.
 Fait en 0.36.0 : le primaire (CP à CM2) et l'atelier d'origami.
+Fait en 0.48.0 : lecture de chaque ENT à part, et nom de l'ENT de chaque enfant dans l'appli.
 Reste à faire : Pronote. Objectif : brancher un compte EcoleDirecte **ou** Pronote,
 sans toucher au code.
 

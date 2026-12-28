@@ -23,6 +23,10 @@ python3 tests/recette_conseils.py            # 0.46 : un conseil du jour et cinq
 python3 tests/recette_carnet.py              # fiche du carnet de lecture : ordre des chapitres et des pages, impression sans boutons, fichier Word (téléphone et ordinateur)
 ```
 
+Pronote (0.48) : `python3 tests/simulation_pronote.py` (lecteur) et `python3 tests/recette_pronote.py` (fenêtre du PC), avec un faux Pronote.
+
+Deux ENT (0.48) : `python3 tests/simulation_deux_ent.py` (synchro, sans réseau) et `python3 tests/recette_deux_ent.py` (appli, téléphone et ordinateur).
+
 Question de sécurité EcoleDirecte : `python3 tests/simulation_question.py` (sans réseau).
 
 Plusieurs familles (0.37), sur un PostgreSQL local, jamais sur la vraie base. Avant chacun des deux tests : `python3 tests/base_essai.py essai`. Puis `psql -v ON_ERROR_STOP=1 <base> -f tests/cloison_familles.sql`

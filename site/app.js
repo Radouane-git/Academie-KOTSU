@@ -740,14 +740,23 @@ function introBind(){
 function renderVide(){
  return '<section class="hero set-hero" style="background-color:#3A4250;color:#fff"><h1>Bienvenue à l’Académie</h1></section><section class="card"><h2>Commencez par votre enfant</h2><p>Son prénom, sa classe, ses soirées : trois étapes, environ deux minutes. Son espace est prêt juste après.</p>'+goBtn("btn kadd",kPath("ajout"),"Ajouter mon premier enfant")+'<p class="pz-re"><button type="button" class="linkbtn" data-act="intro">Revoir la présentation</button></p></section>'
   +'<details class="pline" data-more="bk-imp"'+(S.imp||S.msg.import||(S.open&&S.open["bk-imp"])?" open":"")+'><summary><span class="al-t">Remettre une sauvegarde</span><span class="chev" aria-hidden="true">›</span></summary><div class="pl-body f">'+importHtml()+'</div></details>';}
-/* 0.35.1 : un jour de vacances, la synchro a essayé EcoleDirecte sans succès : le planning est à jour, mais pas les devoirs */
+/* 0.48.0 : chaque enfant a son ENT (ou aucun) ; l'appli écrit le sien, jamais un nom fixe. Une liste vide = famille sans ENT. */
+var ENTS={ed:"EcoleDirecte",pronote:"Pronote"};
+function kidEnts(c){var k=c?kidSrc(c):"aucun";return ENTS[k]?[k]:[];}
+function famEnts(){var l=[];children().forEach(function(c){l=l.concat(kidEnts(c));});return entTri(l);}
+function entTri(l){return Object.keys(ENTS).filter(function(k){return l.indexOf(k)>=0;});}
+function entTxt(l){return entTri(l).map(function(k){return ENTS[k];}).join(" et ");}
+function entDe(l){return entTri(l).map(function(k){return (k==="ed"?"d’":"de ")+ENTS[k];}).join(" et ");}
+/* 0.35.1 : la synchro a essayé un ENT sans succès (vacances, ou l'autre a répondu) : le planning est à jour, mais pas ces devoirs */
 function edFail(){var s=S.sync;return !!(s&&s.status==="ok"&&s.details&&s.details.ed_erreur);}
+function failEnts(){return S.sync.details.ent_pannes||["ed"];}
+function failTxt(){var l=failEnts();return entTxt(l)+(l.length>1?" n’ont pas répondu":" n’a pas répondu");}
 function syncLine(){
  var s=S.sync;if(!s)return '<span class="status"><i></i>Pas encore de synchronisation</span>';
  var when=s.ran_at?new Date(s.ran_at).toLocaleString("fr-FR",{weekday:"short",hour:"2-digit",minute:"2-digit"}):"";
  var cls=s.status==="ok"?"ok":"bad";
  if(edFail())cls="";
- var txt=edFail()?"EcoleDirecte n’a pas répondu · "+when:s.status==="ok"&&s.details&&s.details.ed==="aucun"?(s.details.demo?"Données fictives":"Planning à jour")+" · "+when:s.status==="ok"?"EcoleDirecte à jour · "+when:s.status==="mfa"?"EcoleDirecte attend une réponse":"Synchro en échec · "+when;
+ var txt=edFail()?failTxt()+" · "+when:s.status==="ok"&&s.details&&s.details.ed==="aucun"?(s.details.demo?"Données fictives":"Planning à jour")+" · "+when:s.status==="ok"?entTxt(s.details&&s.details.ents||["ed"])+" à jour · "+when:s.status==="mfa"?"EcoleDirecte attend une réponse":"Synchro en échec · "+when;
  return '<span class="status '+cls+'"><i></i>'+esc(txt)+(DEMO?' · <b>démo</b>':'')+(!DEMO?' · <button class="linkbtn" data-act="logout">Se déconnecter</button>':'')+'</span>';
 }
 function curSection(){var h=(location.hash||"").replace("#","").split("/");if(isOri(child(h[0])))return h[1]==="semaine"||h[1]==="collection"?h[1]:"jour";if(h[1]==="tampons"||h[1]==="dossier")return "parcours";if(h[1]==="edt")return "semaine";return ["semaine","equipe","livres","parcours"].indexOf(h[1])>=0?h[1]:"jour";}
@@ -996,7 +1005,7 @@ function acTip(t){return {id:t[0],title:t[1],body:t[2],moments:[t[3]],src:"acade
 /* sans enfant (écrans ouverts à tous) : les conseils écrits seulement pour le primaire n'y sont pas */
 function allTips(cid){
  return S.tips.filter(function(t){return t.active!==false&&t.child!=="parents"&&(!cid||!t.child||t.child==="tous"||t.child===cid);}).map(famTip)
-  .concat(TIPS.filter(function(t){return tipLevel(t,cid&&isPrim(child(cid)));}).map(acTip));}
+  .concat(TIPS.filter(function(t){return tipLevel(t,cid&&isPrim(child(cid)));}).map(acTip).map(function(t){var l=cid?kidEnts(child(cid)):famEnts();t.body=t.body.replace("EcoleDirecte",l.length?entTxt(l):"le cahier de textes");return t;}));}
 /* un seul thème par conseil : le premier thème précis coché par la famille, sinon Organisation */
 function tipTheme(t){return t.moments.filter(function(m){return m!=="general"&&TIP_TH.some(function(x){return x[0]===m;});})[0]||"general";}
 function themeTips(k){var l=allTips(null),pr=children().some(isPrim);
@@ -1149,7 +1158,7 @@ function renderTimetable(c,plan){
    h+='<div class="tt-b'+(b.x?" x":"")+'" style="top:'+top+'px;height:'+ht+'px;--bg:'+t[1]+';--fg:'+t[2]+';--b:'+t[3]+'" title="'+esc(b.l+" · "+hm(b.s)+" – "+hm(b.e)+(b.r.length?" · salle "+b.r.join(", "):"")+(b.x?" · "+b.x:""))+'"><b>'+esc(b.l)+'</b>'+(ht>34?'<small>'+hm(b.s)+' – '+hm(b.e)+'</small>':'')+(ht>52&&b.r.length?'<small>Salle '+esc(b.r.join(", "))+'</small>':'')+(ht>52&&b.x?'<small>Annulé</small>':'')+'</div>';});
   h+='</div>';});
  if(!all.length)h+='<p class="tt-none">Pas encore d’emploi du temps pour cette semaine : il arrive avec la synchronisation.</p>';
- h+='</div></div><p class="det">École : emploi du temps d’EcoleDirecte (cours annulés barrés). Activités : réglages de la famille (Paramètres).</p></section></div>';
+ h+='</div></div><p class="det">École : '+(kidEnts(c).length?'emploi du temps '+entDe(kidEnts(c))+' (cours annulés barrés)':'heures indiquées dans Paramètres')+'. Activités : réglages de la famille (Paramètres).</p></section></div>';
  return h;}
 /* ------------------------------------------------------------ carnet et fiche de lecture (0.18) */
 var NARR=[["je-perso","« Je » : le personnage principal raconte"],["je-temoin","« Je » : un témoin raconte"],["il","« Il / elle » : quelqu’un d’extérieur raconte"]];
@@ -1744,7 +1753,7 @@ function alertDate(n,p){var s=(n[0]+" "+n[1]).toLowerCase(),re=/(\d{1,2})(?:er)?
 var JOURS=["dimanche","lundi","mardi","mercredi","jeudi","vendredi","samedi"];
 function syncStale(){var o=S.syncOk;if(!o||!o.ran_at||S.offline)return null;var t=new Date(o.ran_at),h=(Date.now()-t.getTime())/3600e3;if(!(h>24))return null;
  var p=function(n){return (n<10?"0":"")+n;},quand=JOURS[t.getDay()]+" "+p(t.getDate())+"/"+p(t.getMonth()+1)+" à "+t.getHours()+"h"+p(t.getMinutes()),j=Math.floor(h/24);
- return {t:"Synchro trop ancienne",sync:1,d:TODAY,x:"Dernière synchro réussie : "+quand+" (il y a "+(j>=2?j+" jours":Math.floor(h)+" h")+"). Les nouveaux devoirs d’EcoleDirecte n’entrent plus dans le planning. Vérifiez que le PC de la maison est allumé, puis double-cliquez sur « Synchro planning »."};}
+ return {t:"Synchro trop ancienne",sync:1,d:TODAY,x:"Dernière synchro réussie : "+quand+" (il y a "+(j>=2?j+" jours":Math.floor(h)+" h")+"). Les nouveaux devoirs "+(famEnts().length?entDe(famEnts())+" ":"")+"n’entrent plus dans le planning. Vérifiez que le PC de la maison est allumé, puis double-cliquez sur « Synchro planning »."};}
 function alertKey(a){var s=a.t+"|"+a.x,h=5381;for(var i=0;i<s.length;i++)h=((h*33)^s.charCodeAt(i))>>>0;return "alerte|"+h.toString(36)+s.length.toString(36);}
 function planAlerts(){var out=[],seen={},arch=allKids().filter(function(c){return c.archived;}).map(function(c){return c.name;}),st=syncStale();
  S.plans.forEach(function(p){var days=p.data&&p.data.days;if(!days||!days.length)return;var last=days[days.length-1].date;if(last<addDays(TODAY,-21))return;
@@ -1760,7 +1769,7 @@ function alertItem(a){var hd=alertHead(a),k="al-"+a.k;
  return '<li><details class="aline" data-more="'+esc(k)+'"'+(S.open&&S.open[k]?" open":"")+'><summary><span class="al-t"><b>'+esc(hd[0])+'</b>'+(hd[1]?' · '+esc(hd[1]):'')+'</span><span class="chev" aria-hidden="true">›</span></summary><div class="al-body"><span>'+esc(a.x)+'</span>'+alertAct(a)+'</div></details></li>';}
 function moreBox(k,cls,sum,body){return '<details class="'+cls+'" data-more="'+k+'"'+(S.open&&S.open[k]?" open":"")+'><summary><span class="al-t">'+sum+'</span><span class="chev" aria-hidden="true">›</span></summary>'+body+'</details>';}
 function edAlert(){if(!edFail()||S.offline)return null;var s=S.sync,l=s.details.devoirs_lus_le,d=new Date(s.ran_at);
- return {t:"EcoleDirecte n’a pas répondu",x:"La connexion n’a pas fonctionné ("+JOURS[d.getDay()]+" à "+d.getHours()+"h"+("0"+d.getMinutes()).slice(-2)+"). Regardez directement dans l’appli EcoleDirecte s’il y a de nouveaux devoirs"+(l?" (dernière lecture : "+fmtDate(l,{day:"numeric",month:"long"})+")":"")+"."};}
+ return {t:failTxt(),x:"La connexion n’a pas fonctionné ("+JOURS[d.getDay()]+" à "+d.getHours()+"h"+("0"+d.getMinutes()).slice(-2)+"). Regardez directement dans l’appli "+entTxt(failEnts())+" s’il y a de nouveaux devoirs"+(l?" (dernière lecture : "+fmtDate(l,{day:"numeric",month:"long"})+")":"")+"."};}
 function renderSyncAlert(){var st=syncStale()||edAlert();return st?'<section class="alerts-card syncbox"><div class="a-sync"><b>'+esc(st.t)+'</b><span>'+esc(st.x)+'</span></div></section>':"";}
 function renderAlerts(){var al=planAlerts(),now=al.now.filter(function(a){return !a.sync;});
  var h='<section class="alerts-card'+(now.length?"":" calm")+'"><h2>'+(now.length?'À vérifier <small class="cnt">('+now.length+')</small>':'Aucune alerte en cours')+'</h2>';
@@ -1820,7 +1829,7 @@ function renderParents(noFam){
   var evc=0;children().forEach(function(c){evc+=evalsFor(c.id).filter(function(e){return e[0]>=TODAY&&dDiff(e[0],TODAY)<=7;}).length;});
   h+=accCard()+renderSyncAlert();
   if(S.sync&&S.sync.status==="mfa")h+='<div class="card warn"><h2>Question de sécurité EcoleDirecte</h2><p>Double-cliquez sur « Synchro planning » sur le PC : la question s’affiche dans la fenêtre, tapez le numéro de la bonne réponse.</p></div>';
-  else if(S.sync&&S.sync.status==="error")h+='<div class="card warn"><h2>La dernière synchronisation a échoué</h2><p>'+esc(S.sync.message||"")+'</p><p>Regardez les devoirs directement dans l’appli EcoleDirecte, puis relancez « Synchro planning ».</p></div>';
+  else if(S.sync&&S.sync.status==="error")h+='<div class="card warn"><h2>La dernière synchronisation a échoué</h2><p>'+esc(S.sync.message||"")+'</p><p>Regardez les devoirs directement dans l’appli '+(entTxt(famEnts())||"de l’école")+', puis relancez « Synchro planning ».</p></div>';
   h+=weekBar(plan,tp,pct(tot)+' % fait · '+evc+' épreuve'+(evc>1?"s":"")+' à 7 jours');
   h+=renderAlerts();
   h+='<div class="kidcards">'+children().map(kidLine).join("")+'</div>';
@@ -1897,7 +1906,7 @@ function renderParents(noFam){
   var mtab=S.mTab||((S.bulk.items||S.bulk.text||S.msg.bulk)?"list":"one");
   h+='<div class="card f mission-card" id="missionf"><div class="mtabs" role="tablist" aria-label="Façon d’ajouter">'+[["one","Une mission"],["list","Coller une liste"]].map(function(x){return '<button type="button" role="tab" class="btn mtab'+(mtab===x[0]?"":" sec")+'" aria-selected="'+(mtab===x[0])+'" data-mtab="'+x[0]+'">'+x[1]+'</button>';}).join("")+'</div>';
   var nd=addDays(TODAY,1);
-  h+='<form class="card f" id="addhw"'+(mtab!=="one"?" hidden":"")+'><h2 class="sr-only">Ajouter une mission</h2><p>Pour un devoir ponctuel absent d’EcoleDirecte. Placé dans le planning à la prochaine synchronisation.</p>';
+  h+='<form class="card f" id="addhw"'+(mtab!=="one"?" hidden":"")+'><h2 class="sr-only">Ajouter une mission</h2><p>Pour un devoir ponctuel'+(famEnts().length?' absent '+entDe(famEnts()):'')+'. Placé dans le planning à la prochaine synchronisation.</p>';
   h+='<label for="x-child">Enfant<select id="x-child">'+kidOptions(true)+'</select></label>';
   h+='<fieldset class="segs"><legend>Cette date est</legend><label class="seg"><input type="radio" name="x-sem" value="faire" checked><span>À faire le…</span></label><label class="seg"><input type="radio" name="x-sem" value="rendre"><span>À rendre le…</span></label></fieldset>';
   h+='<label for="x-due">Date<input id="x-due" type="date" value="'+nd+'" required></label>';
@@ -2084,7 +2093,7 @@ function dataPage(d,id){
   NK={epoque:"Époque",narrateur:"Narrateur",persos:"Personnages",lieux:"Lieux",chapitres:"Chapitres",passages:"Passages"},
   lig=function(o,l){return l.map(function(x){var v=o[x[0]];if(v==null||v===""||(Array.isArray(v)&&!v.length))return "";return '<tr><th>'+x[1]+'</th><td>'+esc(x[2]?x[2](v):dit(v))+'</td></tr>';}).join("");},
   act=function(l){return l.map(function(a){return "• "+[(JS[a.wd||a.due_wd]||"")+(a.start?" "+a.start+(a.end?"–"+a.end:""):""),a.label||a.text].filter(Boolean).join(" · ")+(a.vacances?" (aussi pendant les vacances)":"");}).join("\n");},
-  ENF=[["meta","Âge et classe"],["bedtime","Coucher"],["bedtime_sport","Coucher les soirs de sport"],["commute_min","Trajet (minutes)"],["activities","Activités",act],["recurring","Tâches de chaque semaine",act],["school_fallback","Heures d’école",function(v){return Object.keys(v).map(function(k){return "• "+JS[+k]+" "+(v[k]||[]).join("–");}).join("\n");}],["source","Devoirs",function(v){return v==="aucun"?"ajoutés à la main":v;}],["ed_same_as","Même classe que",nom],["max_min","Devoirs par soir, au plus (minutes)"],["theme","Couleur de héros"],["paper","Couleur du papier"],["added","Ajouté le",jour],["archived","Archivé le",jour]],
+  ENF=[["meta","Âge et classe"],["bedtime","Coucher"],["bedtime_sport","Coucher les soirs de sport"],["commute_min","Trajet (minutes)"],["activities","Activités",act],["recurring","Tâches de chaque semaine",act],["school_fallback","Heures d’école",function(v){return Object.keys(v).map(function(k){return "• "+JS[+k]+" "+(v[k]||[]).join("–");}).join("\n");}],["source","Devoirs",function(v){return v==="aucun"?"ajoutés à la main":ENTS[v]||v;}],["ed_same_as","Même classe que",nom],["max_min","Devoirs par soir, au plus (minutes)"],["theme","Couleur de héros"],["paper","Couleur du papier"],["added","Ajouté le",jour],["archived","Archivé le",jour]],
   FAM=[["dinner","Dîner"],["chores","Corvées"],["zone_vacances","Zone de vacances"],["meteo","Lieu pour la météo"],["parents_theme","Couleur des parents"]];
  var E=["child","Enfant",nom],T=[
   ["extras","Missions ajoutées",[E,["due","Jour prévu",function(x,r){return jour(xDoDay(r));}],["subject","Matière"],["text","Consigne"]]],
@@ -2179,7 +2188,7 @@ function renderTips(){
 }
 
 /* ------------------------------------------------------------ Paramètres → Enfants (0.35.0) */
-/* Ajouter en 3 étapes, modifier, archiver. Tout vit dans les réglages « famille » : source ("aucun" ou absente = EcoleDirecte),
+/* Ajouter en 3 étapes, modifier, archiver. Tout vit dans les réglages « famille » : source ("aucun", "pronote", ou absente = EcoleDirecte),
    school_fallback (heures d'école sans ENT), added / archived / away (dates, pour les défis d'équipe). Jamais de mot de passe ici. */
 var CLASSES=[["Primaire",["CP","CE1","CE2","CM1","CM2"]],["Collège",["6e","5e","4e","3e"]],["Lycée",["2nde","1re","Tle"]]];
 var KID_IDS=["parents","conseils","parametres","accueil","tous"],H_JOURS=[1,2,3,4,5,6];
@@ -2187,13 +2196,13 @@ function kPath(x){return "#parametres/enfants"+(x?"/"+x:"");}
 function kRoute(){return (location.hash||"").split("/").slice(2);}
 function klass(c){var f=fold(classOf(c)).replace(/\s/g,""),m;if((m=/^(cp|ce1|ce2|cm1|cm2)/.exec(f)))return m[1].toUpperCase();if((m=/^([3-6])(e|eme)/.exec(f)))return m[1]+"e";if(/^(2|sec)/.test(f))return "2nde";if(/^(1|prem)/.test(f))return "1re";return /^t/.test(f)?"Tle":"";}
 function klLevel(k){return CLASSES[0][1].indexOf(k)>=0?"primaire":CLASSES[2][1].indexOf(k)>=0?"lycee":"college";}
-function kidSrc(c){return isPrim(c)||c.source==="aucun"?"aucun":"ed";}
+function kidSrc(c){return isPrim(c)||c.source==="aucun"?"aucun":c.source==="pronote"?"pronote":"ed";}
 function defBed(k){return klLevel(k)==="primaire"?"20h30":klLevel(k)==="lycee"?"22h00":"21h15";}
 function defHours(k){if(klLevel(k)==="primaire")return priHours(false,"16h30");var l=klLevel(k)==="lycee",j=l?["8h00","17h30"]:["8h30","16h30"];return {"1":j.slice(),"2":j.slice(),"3":[j[0],l?"12h00":"12h30"],"4":j.slice(),"5":j.slice()};}
 function bedSport(b){var x=Math.min(1320,mins(b)+15);return Math.floor(x/60)+"h"+("0"+x%60).slice(-2);}
-function kSame(k,id){return children().filter(function(c){return c.id!==id&&kidSrc(c)==="ed"&&c.ed_same_as!==id&&klass(c)===k;});}
+function kSame(k,id,src){return children().filter(function(c){return c.id!==id&&kidSrc(c)===(src||"ed")&&c.ed_same_as!==id&&klass(c)===k;});}
 function kidId(name){var b=fold(name).replace(/[^a-z0-9]+/g,"")||"enfant",id=b,n=2;while(KID_IDS.indexOf(id)>=0||allKids().some(function(c){return c.id===id;}))id=b+n++;return id;}
-function kidSub(c){var o=c.ed_same_as&&child(c.ed_same_as);return [klass(c)||classOf(c)||"classe à choisir",kidSrc(c)==="aucun"?"missions à la main":o?"même classe que "+o.name:"EcoleDirecte"].join(" · ");}
+function kidSub(c){var o=c.ed_same_as&&child(c.ed_same_as);return [klass(c)||classOf(c)||"classe à choisir",kidSrc(c)==="aucun"?"missions à la main":o?"même classe que "+o.name:entTxt(kidEnts(c))].join(" · ");}
 /* brouillon de l'ajout : gardé 14 jours sur l'appareil, comme les autres formulaires */
 function kdGet(){var b=brAll();if(b.ajout&&b.ajout.d&&b.ajout.d.id&&child(b.ajout.d.id))delete b.ajout;return b.ajout?b.ajout.d:{name:"",k:"",src:"ed",same:""};}
 function kdSet(fn){var d=kdGet();fn(d);brAll().ajout={at:Date.now(),v:{},d:d};brSave();return d;}
@@ -2226,16 +2235,16 @@ function kClasses(cur){return CLASSES.map(function(g,i){return '<div class="kl-g
 function kSwatches(cur,attr){return '<div class="sws" role="group" aria-label="Couleur de héros">'+Object.keys(THEMES).map(function(n){var t=THEMES[n],on=n===cur;return '<button type="button" class="sw" '+attr+n+'" aria-pressed="'+on+'"><i style="background:'+t.bg+';color:'+t.txt+';border-color:'+t.acc+'" aria-hidden="true">'+(on?"✓":"")+'</i><span>'+n+'</span></button>';}).join("")+'</div>';}
 function kSource(v){ /* v : {id, k, src, same, hours} */
  var opt=function(x,t,s,off){return '<label class="srcopt'+(off?" off":"")+'"><input type="radio" name="kd-src" data-kdf="src" value="'+x+'"'+(v.src===x?" checked":"")+(off?" disabled":"")+'><span><b>'+t+'</b><small>'+s+'</small></span></label>';};
- var h='<section class="card"><h2 id="src-h">Où sont ses devoirs ?</h2><div class="srcs" role="radiogroup" aria-labelledby="src-h">'+opt("ed","EcoleDirecte","Lus matin et soir par la synchro du PC")+opt("pronote","Pronote","Bientôt",true)+opt("aucun","Aucun des deux","Vous ajoutez les missions vous-même")+'</div>';
- if(v.src==="ed"){var l=kSame(v.k,v.id);if(v.same&&!l.some(function(c){return c.id===v.same;})&&child(v.same))l.push(child(v.same));
+ var h='<section class="card"><h2 id="src-h">Où sont ses devoirs ?</h2><div class="srcs" role="radiogroup" aria-labelledby="src-h">'+opt("ed","EcoleDirecte","Lus matin et soir par la synchro du PC")+(v.src==="pronote"?opt("pronote","Pronote","Lus matin et soir par la synchro du PC"):opt("pronote","Pronote","Bientôt",true))+opt("aucun","Aucun des deux","Vous ajoutez les missions vous-même")+'</div>';
+ if(v.src!=="aucun"){var l=kSame(v.k,v.id,v.src);if(v.same&&!l.some(function(c){return c.id===v.same;})&&child(v.same))l.push(child(v.same));
   if(l.length)h+='<div class="f"><label for="kd-same">Même classe qu’un frère ou une sœur ?<select id="kd-same" data-kdf="same"><option value="">Non</option>'+l.map(function(c){return '<option value="'+esc(c.id)+'"'+(c.id===v.same?" selected":"")+'>Oui, que '+esc(c.name)+'</option>';}).join("")+'</select></label></div>';}
  h+='</section>';
  if(v.src==="aucun")h+='<section class="card f"><h2>Ses heures d’école</h2><p>À peu près : du premier au dernier cours. Aucun devoir n’est placé pendant l’école.</p><div class="khours">'+H_JOURS.map(function(j){var x=v.hours[j],n=JOURS[j],on=!!x;return '<div class="kh"><b>'+n.charAt(0).toUpperCase()+n.slice(1)+'</b><select id="hs-'+j+'" data-kdf="hs|'+j+'" aria-label="'+n+', début"><option value="">Pas d’école</option>'+hourOpts(450,840,on?x[0]:"x")+'</select>'+(on?'<select id="he-'+j+'" data-kdf="he|'+j+'" aria-label="'+n+', fin">'+hourOpts(mins(x[0])+60,1140,x[1])+'</select>':'<span></span>')+'</div>';}).join("")+'</div></section>';
  return h;}
-function kSrcNote(name){return '<p class="knote">Aucun mot de passe ici : il reste sur le PC de la maison. '+esc(name)+' doit apparaître dans votre compte EcoleDirecte, avec ce prénom.</p>';}
+function kSrcNote(name,src){return '<p class="knote">Aucun mot de passe ici : il reste sur le PC de la maison. '+esc(name)+' doit apparaître dans votre compte '+ENTS[src]+', avec ce prénom.</p>';}
 /* un changement de source ou d'heure : v est le brouillon ou une copie de l'enfant */
 function kSrcSet(v,f,val){var p=f.split("|");
- if(p[0]==="src")v.src=val;else if(p[0]==="same")v.same=val;
+ if(p[0]==="src"){if(v.src==="pronote"&&val!=="pronote")v.same="";v.src=val;}else if(p[0]==="same")v.same=val;
  else{var hh=v.hours,x=hh[p[1]];if(p[0]==="hs"){if(!val)delete hh[p[1]];else{var e=x?x[1]:"16h30";if(mins(e)<mins(val)+60){var q=Math.min(1140,mins(val)+240);e=Math.floor(q/60)+"h"+("0"+q%60).slice(-2);}hh[p[1]]=[val,e];}}else if(x)x[1]=val;}
  return v;}
 function kEdit(c){return {id:c.id,k:klass(c),src:kidSrc(c),same:c.ed_same_as||"",hours:jcopy(c.school_fallback||defHours(klass(c)))};}
@@ -2249,15 +2258,15 @@ function kidList(){
  return h+moreBox("k-arch","pline karchs","Enfants archivés : "+ar.length,'<div class="pl-body">'+ar.map(function(c){return '<div class="karow"><span><b>'+esc(c.name)+'</b><small>depuis le '+esc(longDate(c.archived))+'</small></span><button type="button" class="btn sec" data-kd="back|'+esc(c.id)+'" aria-label="Remettre '+esc(c.name)+'">Remettre</button></div>';}).join("")+'</div>');}
 function kidPage(c,p){
  var sst=sstHtml("enfants"),h;
- if(p==="prenom")return kTop(kPath("k/"+c.id),c.name,"Prénom")+'<form class="card f" id="knamef" data-kid="'+esc(c.id)+'"><label for="kn">Son prénom<input id="kn" type="text" autocomplete="off" maxlength="40" required value="'+esc(c.name)+'"></label>'+(kidSrc(c)==="ed"?'<p>Écrivez-le comme dans EcoleDirecte : la synchro reconnaît l’enfant à son prénom.</p>':'')+'<button class="btn" type="submit">Enregistrer</button>'+msgHtml("kname")+'</form>';
+ if(p==="prenom")return kTop(kPath("k/"+c.id),c.name,"Prénom")+'<form class="card f" id="knamef" data-kid="'+esc(c.id)+'"><label for="kn">Son prénom<input id="kn" type="text" autocomplete="off" maxlength="40" required value="'+esc(c.name)+'"></label>'+(kidEnts(c).length?'<p>Écrivez-le comme dans '+entTxt(kidEnts(c))+' : la synchro reconnaît l’enfant à son prénom.</p>':'')+'<button class="btn" type="submit">Enregistrer</button>'+msgHtml("kname")+'</form>';
  if(p==="classe")return kTop(kPath("k/"+c.id),c.name,"Classe")+sst+'<section class="card">'+kClasses(klass(c))+'</section>';
  if(p==="devoirs"&&isPrim(c))return kTop(kPath("k/"+c.id),c.name,"École et devoirs")+sst+priSchool(priOf(c));
  if(p==="atelier"&&isPrim(c))return kTop(kPath("k/"+c.id),c.name,"Son écran")+sst+priWorld(c,priOf(c),c.name);
- if(p==="devoirs")return kTop(kPath("k/"+c.id),c.name,"Devoirs")+sst+kSource(kEdit(c))+(kidSrc(c)==="ed"?kSrcNote(c.name):"");
+ if(p==="devoirs")return kTop(kPath("k/"+c.id),c.name,"Devoirs")+sst+kSource(kEdit(c))+(kidEnts(c).length?kSrcNote(c.name,kidSrc(c)):"");
  if(p==="coucher")return kTop(kPath("k/"+c.id),c.name,"Coucher")+sst+'<section class="card f"><label for="kb">Les soirs d’école<select id="kb" data-kdf="bed">'+hourOpts(1200,1320,c.bedtime||"21h15")+'</select></label><label for="kbs">Les soirs de sport tardif<select id="kbs" data-kdf="bedsport">'+hourOpts(1200,1320,c.bedtime_sport||c.bedtime||"21h15")+'</select></label></section>';
  if(p==="couleur")return kTop(kPath("k/"+c.id),c.name,"Couleur de héros")+sst+'<section class="card">'+kSwatches(themeName(c),'data-th="'+esc(c.id)+'|')+'</section>';
  var row=function(x,t,s){return goBtn("pline setrow",kPath("k/"+c.id+"/"+x),'<span class="al-t">'+t+'<small>'+esc(s)+'</small></span><span class="chev" aria-hidden="true">›</span>');},o=c.ed_same_as&&child(c.ed_same_as),last=children().length<2;
- h=kTop(kPath(),"Enfants",c.name)+row("prenom","Prénom",c.name)+row("classe","Classe",klass(c)||classOf(c)||"à choisir")+(isPrim(c)?row("devoirs","École et devoirs",(function(v){return "fin à "+v.fin.replace("h"," h ")+", "+(v.max===60?"1 h":v.max+" min")+" au plus par soir";})(priOf(c))):row("devoirs","Devoirs",kidSrc(c)==="aucun"?"Missions ajoutées à la main":"EcoleDirecte"+(o?", même classe que "+o.name:"")))+row("coucher","Coucher, les soirs d’école",(c.bedtime||"21h15").replace("h"," h "))+(isPrim(c)?row("atelier","Son écran",isOri(c)?"Atelier d’origami, papier "+oriPaper(c):"Écran des grands, "+themeName(c)):row("couleur","Couleur de héros",themeName(c)));
+ h=kTop(kPath(),"Enfants",c.name)+row("prenom","Prénom",c.name)+row("classe","Classe",klass(c)||classOf(c)||"à choisir")+(isPrim(c)?row("devoirs","École et devoirs",(function(v){return "fin à "+v.fin.replace("h"," h ")+", "+(v.max===60?"1 h":v.max+" min")+" au plus par soir";})(priOf(c))):row("devoirs","Devoirs",kidSrc(c)==="aucun"?"Missions ajoutées à la main":entTxt(kidEnts(c))+(o?", même classe que "+o.name:"")))+row("coucher","Coucher, les soirs d’école",(c.bedtime||"21h15").replace("h"," h "))+(isPrim(c)?row("atelier","Son écran",isOri(c)?"Atelier d’origami, papier "+oriPaper(c):"Écran des grands, "+themeName(c)):row("couleur","Couleur de héros",themeName(c)));
  return h+(last?'<p class="karch">Il faut garder au moins un enfant.</p>':'<button type="button" class="linkbtn del karchb" data-kd="arch|'+esc(c.id)+'">Archiver '+esc(c.name)+'</button>');}
 function kidAdd(step){
  var d=kdGet(),n=kdName(d),h;if(step>1&&(!kdOk(d)||kdTaken(n)))step=1;
@@ -2266,13 +2275,13 @@ function kidAdd(step){
  var pr=klLevel(d.k)==="primaire"?priOf(null,d):null;
  if(step===2&&pr)return kTop(kPath("ajout"),"Étape 1","Ajouter "+n,2,"école et devoirs")+priSchool(pr)+next("next2","Suivant");
  if(pr)return kTop(kPath("ajout/2"),"Étape 2","Ajouter "+n,3,"son univers")+(S.sst&&S.sst.k==="enfants"?sstHtml("enfants"):"")+priWorld(null,pr,n)+'<section class="card"><div class="f"><label for="kb">Coucher, les soirs d’école<select id="kb" data-kdf="bed">'+hourOpts(1200,1290,kdBed(d))+'</select></label></div></section><section class="card kok"><h2>'+esc(n)+', '+esc(d.k)+'</h2><p>École : jusqu’à '+esc(pr.fin.replace("h"," h "))+(pr.mer?", et le mercredi matin":"")+'<br>Devoirs : '+(pr.max===60?"1 h":pr.max+" min")+' au plus par soir<br>Coucher : '+esc(kdBed(d).replace("h"," h "))+'</p></section>'+next("add","Ajouter "+n);
- if(step===2)return kTop(kPath("ajout"),"Étape 1","Ajouter "+n,2,"ses devoirs")+kSource({id:"",k:d.k,src:d.src,same:d.same,hours:kdHours(d)})+(d.src==="ed"?kSrcNote(n):"")+next("next2","Suivant");
- var o=d.src==="ed"&&d.same&&child(d.same);
+ if(step===2)return kTop(kPath("ajout"),"Étape 1","Ajouter "+n,2,"ses devoirs")+kSource({id:"",k:d.k,src:d.src,same:d.same,hours:kdHours(d)})+(ENTS[d.src]?kSrcNote(n,d.src):"")+next("next2","Suivant");
+ var o=ENTS[d.src]&&d.same&&child(d.same);
  h=kTop(kPath("ajout/2"),"Étape 2","Ajouter "+n,3,"ses soirées")+(S.sst&&S.sst.k==="enfants"?sstHtml("enfants"):"")+'<section class="card"><div class="f"><label for="kb">Coucher, les soirs d’école<select id="kb" data-kdf="bed">'+hourOpts(1200,1320,kdBed(d))+'</select></label></div><h2>Sa couleur de héros</h2>'+kSwatches(kdTheme(d),'data-kd="th|')+'</section>';
- return h+'<section class="card kok"><h2>'+esc(n)+', '+esc(d.k)+'</h2><p>Devoirs : '+(d.src==="aucun"?"ajoutés à la main":"EcoleDirecte"+(o?", même classe que "+esc(o.name):""))+'<br>Coucher : '+esc(kdBed(d).replace("h"," h "))+'<br>Couleur : '+esc(kdTheme(d))+'</p></section>'+next("add","Ajouter "+n);}
+ return h+'<section class="card kok"><h2>'+esc(n)+', '+esc(d.k)+'</h2><p>Devoirs : '+(d.src==="aucun"?"ajoutés à la main":ENTS[d.src]+(o?", même classe que "+esc(o.name):""))+'<br>Coucher : '+esc(kdBed(d).replace("h"," h "))+'<br>Couleur : '+esc(kdTheme(d))+'</p></section>'+next("add","Ajouter "+n);}
 function kidDone(id){
  var c=child(id);if(!c){var d=kdGet();return kTop(kPath(),"Enfants","Pas encore ajouté")+'<section class="card"><p>'+(kdName(d)?esc(kdName(d))+" n’a pas pu être enregistré. Vos réponses sont gardées : réessayez dans un moment.":"Ce profil n’existe pas.")+'</p></section>'+(kdOk(d)?goBtn("btn kadd",kPath("ajout/3"),"Réessayer",{rep:1}):"");}
- var o=offOf(TODAY),vac=o&&o.k==="vac",ed=kidSrc(c)==="ed",x=ed?(vac?"Pendant les vacances, EcoleDirecte est parfois fermé. La synchro essaie matin et soir : ses devoirs arrivent dès qu’il est ouvert, au plus tard à la rentrée.":"Sur le PC de la maison, double-cliquez sur « Synchro planning ». Ses devoirs arrivent juste après."):isPrim(c)?"Ajoutez sa première mission dans Parents → Actions → Mission. Elle apparaît tout de suite dans sa journée.":"Ajoutez ses missions dans Parents → Actions → Mission. Elles entrent dans son planning à la prochaine synchro.";
+ var o=offOf(TODAY),vac=o&&o.k==="vac",ed=kidEnts(c).length>0,x=ed?(vac?"Pendant les vacances, "+entTxt(kidEnts(c))+" est parfois fermé. La synchro essaie matin et soir : ses devoirs arrivent dès qu’il est ouvert, au plus tard à la rentrée.":"Sur le PC de la maison, double-cliquez sur « Synchro planning ». Ses devoirs arrivent juste après."):isPrim(c)?"Ajoutez sa première mission dans Parents → Actions → Mission. Elle apparaît tout de suite dans sa journée.":"Ajoutez ses missions dans Parents → Actions → Mission. Elles entrent dans son planning à la prochaine synchro.";
  return kTop(kPath(),"Enfants",c.name+" rejoint l’Académie")+sstHtml("enfants")+'<section class="card kok"><h2>✓ Son espace est prêt</h2><p>Il est déjà dans le menu, en haut de l’écran.</p></section><section class="card"><h2>'+(ed&&vac?"Bon à savoir":"Il reste une chose à faire")+'</h2><p>'+x+'</p>'+(currentChallenge()?'<p>'+esc(c.name)+' participera au prochain défi d’équipe, pas à celui en cours.</p>':'')+'</section><button type="button" class="btn kadd" data-view="'+esc(c.id)+'">Ouvrir l’espace de '+esc(c.name)+'</button>'+goBtn("btn sec",kPath("ajout"),"Ajouter un autre enfant",{rep:1});}
 function kidsHtml(){var r=kRoute(),c;
  if(r[0]==="ajout")return kidAdd(r[1]==="2"?2:r[1]==="3"?3:1);
@@ -2282,7 +2291,7 @@ function kidsHtml(){var r=kRoute(),c;
 function kidMake(d){var k={id:kidId(kdName(d)),name:kdName(d),meta:"Élève · "+d.k,level:klLevel(d.k),bedtime:kdBed(d),bedtime_sport:bedSport(kdBed(d)),commute_min:30,theme:kdTheme(d),activities:[],added:new Date().toISOString()};
  if(k.level==="primaire"){var v=priOf(null,d);k.source="aucun";k.school_fallback=priHours(v.mer,v.fin);k.max_min=v.max;k.coche=v.coche;k.paper=v.paper;k.commute_min=15;if(v.uni==="grands")k.univers="grands";}
  else if(d.src==="aucun"){k.source="aucun";k.school_fallback=jcopy(kdHours(d));}
- else{var o=d.same&&child(d.same);if(o)k.ed_same_as=o.ed_same_as||o.id;}
+ else{if(d.src==="pronote")k.source="pronote";var o=d.same&&child(d.same);if(o)k.ed_same_as=o.ed_same_as||o.id;}
  return k;}
 /* un double toucher ne doit pas appuyer sur le bouton de l'étape suivante */
 function kdHold(){S.kdHold=true;setTimeout(function(){S.kdHold=false;},400);}
@@ -2315,7 +2324,7 @@ function kdChange(x){var f=x.getAttribute("data-kdf"),r=kRoute(),c=r[0]==="k"?ch
  else if(f==="bed")kidSet(c.id,["bedtime","bedtime_sport"],function(z){z.bedtime=val;if(mins(z.bedtime_sport||"21h15")<mins(val))z.bedtime_sport=val;});
  else if(f==="bedsport")kidSet(c.id,["bedtime_sport"],function(z){z.bedtime_sport=val;});
  else{var v=kSrcSet(kEdit(c),f,val),o=v.same&&child(v.same);
-  kidSet(c.id,["source","ed_same_as","school_fallback"],function(z){if(v.src==="aucun"){z.source="aucun";delete z.ed_same_as;z.school_fallback=jcopy(v.hours);}else{delete z.source;if(o)z.ed_same_as=o.ed_same_as||o.id;else delete z.ed_same_as;}});}
+  kidSet(c.id,["source","ed_same_as","school_fallback"],function(z){if(v.src==="aucun"){z.source="aucun";delete z.ed_same_as;z.school_fallback=jcopy(v.hours);}else{if(v.src==="pronote")z.source="pronote";else delete z.source;if(o)z.ed_same_as=o.ed_same_as||o.id;else delete z.ed_same_as;}});}
  reFocus(x.id?"#"+x.id:'[data-kdf="src"][value="'+val+'"]');}
 root.addEventListener("change",function(e){var x=e.target;if(x&&x.hasAttribute&&x.hasAttribute("data-kdf"))kdChange(x);});
 root.addEventListener("input",function(e){if(e.target.id!=="kd-name")return;var d=kdSet(function(z){z.name=e.target.value;}),b=document.getElementById("next1"),m=document.getElementById("kd-err");if(b)b.disabled=!kdOk(d);S.kdErr=null;if(m)m.hidden=true;});
