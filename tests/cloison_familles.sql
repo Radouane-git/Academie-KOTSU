@@ -29,7 +29,7 @@ grant select on avant to authenticated, service_role;
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"22222222-2222-2222-2222-222222222222","role":"authenticated"}';
 do $$ declare t text; n bigint; begin
- foreach t in array array['settings','plans','checks','extras','sync_log','mfa_answers','private_kv','ideas','stamps','sensei_messages','books','cancellations','teacher_notes','tips','reading','challenges','parent_codes','parent_cles','acceptations'] loop
+ foreach t in array array['settings','plans','checks','extras','sync_log','mfa_answers','private_kv','ideas','stamps','sensei_messages','books','cancellations','teacher_notes','tips','reading','challenges','vocab','parent_codes','parent_cles','acceptations'] loop
   begin execute format('select count(*) from public.%I', t) into n; exception when insufficient_privilege then n:=0; end;   -- lecture refusée : encore mieux
   if n<>0 then raise exception 'FUITE : la famille 2 voit % ligne(s) de %', n, t; end if;
  end loop;

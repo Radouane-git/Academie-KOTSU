@@ -845,3 +845,34 @@ grant execute on function public.etat_synchro() to anon, authenticated;
 
 notify pgrst, 'reload schema';
 commit;
+
+
+-- ============================================================ v0.52.0 : carnet de vocabulaire
+-- Un mot ou une expression par ligne. La définition peut être écrite plus tard. Tout part avec la famille.
+begin;
+
+create table if not exists public.vocab (
+  id uuid primary key default gen_random_uuid(),
+  family_id uuid not null default public.current_family() references public.families (id) on delete cascade,
+  child text not null,
+  word text not null check (char_length(btrim(word)) between 1 and 120),
+  definition text check (char_length(definition) <= 600),
+  source text check (char_length(source) <= 200),      -- le livre, ou l'endroit où le mot a été lu
+  page text check (char_length(page) <= 20),
+  sentence text check (char_length(sentence) <= 600),  -- la phrase inventée par l'enfant
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists vocab_family_idx on public.vocab (family_id, child);
+alter table public.vocab enable row level security;
+drop policy if exists "cloison famille" on public.vocab;
+create policy "cloison famille" on public.vocab as restrictive for all to authenticated
+  using (family_id = (select public.current_family())) with check (family_id = (select public.current_family()));
+drop policy if exists "famille vocab" on public.vocab;
+create policy "famille vocab" on public.vocab for all to authenticated using (public.is_family()) with check (public.is_family());
+revoke all on public.vocab from anon, authenticated;
+grant select, insert, update, delete on public.vocab to authenticated;
+grant all on public.vocab to service_role;
+
+notify pgrst, 'reload schema';
+commit;
