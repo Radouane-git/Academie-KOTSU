@@ -488,9 +488,9 @@ def build_week(cfg: dict, monday: date, data_by_child: dict, extras: list[dict],
                 dd.bedtime, dd.vac_night = dd.vac_bed, True
         prim = child.get("level") == "primaire"
         if prim:
-            tasks = make_tasks_primaire(child, homework, week_days, horizon) + rec_tasks + rhythm_primaire(days, cfg, max_min(child))
+            tasks = make_tasks_primaire(child, homework, week_days, horizon) + rec_tasks + rhythm_primaire(days, cfg, max_min(child)) + materiel_tasks(days, off, True)
         else:
-            tasks = make_tasks(child, homework, week_days, horizon) + rec_tasks + rhythm_tasks(days, cfg)
+            tasks = make_tasks(child, homework, week_days, horizon) + rec_tasks + rhythm_tasks(days, cfg) + materiel_tasks(days, off, False)
         # attribution aux jours
         tasks.sort(key=lambda t: (min(t["prefs"]), {"rev": 0, "dev": 1, "app": 2, "lec": 3}.get(t["k"], 4)))
         for t in tasks:
@@ -657,6 +657,42 @@ def rhythm_primaire(days: dict, cfg: dict, cap: int) -> list[dict]:
                  min=min(t["min"], cap, 20)) for t in rhythm_tasks(days, cfg)]
 
 
+MATERIEL = ("Vérifier mon matériel (20 min)",
+            "L’inventaire avant la rentrée : trousse, cahiers, feuilles, calculatrice, tenue de sport. Note ce qui manque, il reste du temps pour l’acheter.")
+
+
+def materiel_tasks(days: dict, off: dict, prim: bool) -> list[dict]:
+    """Une seule séance de 20 minutes, 3 jours avant la rentrée, pour des vacances d'au moins une semaine (choix du père, 02/01/2027).
+    Jamais un jour férié : le 1er janvier tombe souvent 3 jours avant la rentrée, la séance passe alors à la veille."""
+    out = []
+    for k in sorted(days):
+        d, o = days[k].d, days[k].off
+        if not o or o["k"] != "vac" or not o.get("rentree"):
+            continue
+        ren = date.fromisoformat(o["rentree"])
+        jour = ren - timedelta(days=3)
+        while (off.get(jour.isoformat()) or {}).get("ferie"):
+            jour -= timedelta(days=1)
+        if d != jour:
+            continue
+        avant = off.get((ren - timedelta(days=7)).isoformat())
+        if not avant or avant["k"] != "vac" or avant.get("rentree") != o["rentree"]:
+            continue   # un pont : pas d'inventaire
+        t = dict(k="org", l=MATERIEL[0], d=MATERIEL[1], min=20, prefs=[d], src=None, fixed=True)
+        out.append(dict(t, l="Vérifier mon matériel", d="Ma trousse, mes cahiers, ma colle. Je dis à un parent ce qui manque.") if prim else t)
+    return out
+
+
+def en_vacances(day: Day) -> bool:
+    """Jour de vacances scolaires, sauf la veille de la rentrée (le sac se prépare ce soir-là)."""
+    return bool(day.off and day.off.get("k") == "vac" and not day.rentree)
+
+
+def gouter_libre(day: Day) -> int:
+    """Heure du goûter un jour sans cours : 16h30 pendant les vacances (choix du père, 02/01/2027), 16h00 sinon."""
+    return m("16h30") if day.off and day.off.get("k") == "vac" else m("16h00")
+
+
 def school_on(child: dict, d: date, schedule: list[dict], off: dict) -> bool:
     """Y a-t-il école ce jour-là ? (heures données par les parents, hors vacances et jours fériés)"""
     k = d.isoformat()
@@ -693,8 +729,11 @@ def layout_primaire(day: Day, cid: str, school_tomorrow: bool) -> list[dict]:
         add(a0, "act", f"{label} {fmt(a0)} – {fmt(a1)}")
     if day.school and not day.free:
         add(day.home, "rep", "Goûter")
-    elif not any(a0 <= m("16h00") < a1 for a0, a1, _, _ in day.acts):
-        add(m("16h00"), "rep", "Goûter")
+        gouter = None
+    elif not any(a0 <= gouter_libre(day) < a1 for a0, a1, _, _ in day.acts):
+        gouter = gouter_libre(day)
+    else:
+        gouter = None
 
     bedtime = [t for t in day.tasks if t.get("slot") == "bedtime"]
     normal = [t for t in day.tasks if t.get("slot") != "bedtime"]
@@ -709,7 +748,11 @@ def layout_primaire(day: Day, cid: str, school_tomorrow: bool) -> list[dict]:
             over.append(x)
             continue
         add(cur, x["k"], x["l"], x.get("d", ""), x["min"], xmark(x), x.get("idx"))
+        if gouter is not None and cur <= gouter < cur + x["min"]:
+            gouter = cur + x["min"]   # une mission en cours : le goûter vient juste après (A14)
         cur += x["min"] + 5
+    if gouter is not None:
+        add(gouter, "rep", "Goûter")
     # petites tâches de la maison : une ou deux, jamais plus
     t = dn - 30
     if [a for a in day.acts if a[0] < dn and a[1] > t - 10]:
@@ -826,25 +869,41 @@ def layout_day(day: Day, cid: str, cfg: dict, chore: str, tomorrow_subjects: lis
     if not [a for a in day.acts if a[0] >= last_end - 10 and a[0] < day.dinner]:
         last_end = max(last_end, day.dinner - 35)
     overflow: list[dict] = []
+    # goûter des jours sans cours : jamais pendant une mission (A14), et 15 minutes pour le prendre si tout le reste rentre
+    gouter = None
+    if not day.school and (lunch or 0) < m("15h00") and not any(a0 <= gouter_libre(day) < a1 for a0, a1, _, _ in day.acts):
+        gouter = gouter_libre(day)
+
+    def reste_ok(t, suite):
+        return t + sum(y["min"] + 10 for y in suite) <= last_end + 10
+
     for n, x in enumerate(normal):
         while wi < len(day.windows) - 1 and cur + x["min"] > day.windows[wi][1]:
             wi += 1
             cur = max(cur, day.windows[wi][0])
         jump = free_at(cur, x["min"])
         start = jump or cur
+        if gouter is not None and gouter <= start < gouter + 15 and not jump and reste_ok(gouter + 15, normal[n:]) and not free_at(gouter + 15, x["min"]):
+            start = gouter + 15
         if start + x["min"] > last_end + 10:
             overflow.append(x)      # ne rentre plus avant le dîner : placé après, ou signalé
             continue
         cur = start
         add(cur, x["k"], x["l"], x.get("d", ""), xmark(x))
-        cur += x["min"]
+        fin_mission = cur + x["min"]
+        if gouter is not None and cur <= gouter <= fin_mission:
+            add(fin_mission, "rep", "Goûter")
+            gouter = None
+            cur = fin_mission + (15 if normal[n + 1:] and reste_ok(fin_mission + 15, normal[n + 1:]) else 5 if normal[n + 1:] else 0)
+            continue
+        cur = fin_mission
         nxt = next((y for y in normal[n + 1:] if y not in overflow), None)
         if nxt and x["min"] >= 20 and cur + 5 + nxt["min"] <= last_end + 10 and not (wi < len(day.windows) - 1 and cur + nxt["min"] > day.windows[wi][1]):
             p = 10 if x["min"] >= 40 else 5
             add(cur, "rep", f"Pause {p} min")
             cur += p
-    if not day.school and not any(a0 <= m("16h00") < a1 for a0, a1, _, _ in day.acts) and (lunch or 0) < m("15h00"):
-        add(m("16h00"), "rep", "Goûter")
+    if gouter is not None:
+        add(gouter, "rep", "Goûter")
 
     # soirée
     tomorrow_subjects = [x for x in tomorrow_subjects if x and x.strip()]
@@ -858,7 +917,7 @@ def layout_day(day: Day, cid: str, cfg: dict, chore: str, tomorrow_subjects: lis
         if has_rel:
             add(t, "rel", "Relire les leçons", extra=rel_extra)
             t += 10
-        add(t, "org", "Préparer le sac de sport + sac de demain")
+        add(t, "org", "Préparer le sac de sport" if en_vacances(day) else "Préparer le sac de sport + sac de demain")
         t += 5
         if a0 >= m("19h00"):
             add(max(anchor, t + 5), "repas", "Dîner léger avant le sport")
@@ -884,6 +943,8 @@ def layout_day(day: Day, cid: str, cfg: dict, chore: str, tomorrow_subjects: lis
             t += 15
         if day.rentree:
             pass   # sac déjà prévu ci-dessus
+        elif en_vacances(day):
+            pass   # en vacances : ni semaine ni sac à préparer (A14) ; le matériel se vérifie 3 jours avant la rentrée
         elif jsw(day.d) == 0:
             add(t, "org", "Préparer la semaine (15 min)", f"A{agenda[1:]}, devoirs pour lundi, sac prêt.")
             t += 15

@@ -850,7 +850,7 @@ var FOLDS=[["tipf","Conseil","tip","Conseil","Une astuce de professeur ou de liv
 function foldForms(){FOLDS.forEach(function(f){var el=document.getElementById(f[0]);if(!el||el.parentNode.tagName==="DETAILS")return;
  var d=document.createElement("details");d.className="fold"+(f[0]==="missionf"||f[0]==="notef"||f[0]==="tipf"?" wide":"");d.setAttribute("data-fold",f[0]);
  if((S.open||{})[f[0]]||S.msg[f[2]]||(f[0]==="missionf"&&(S.bulk.items||S.msg.bulk))||(f[0]==="notef"&&S.editNote)||(f[0]==="stampf"&&S.editStamp)||(f[0]==="teamf"&&S.editTeam)||(f[0]==="boostf"&&S.confirmBoost)||(f[0]==="senseif"&&S.editSensei)||(f[0]==="tipf"&&(S.editTip||S.tipDraft)))d.open=true;
- var sm=document.createElement("summary");var inActs=!!(el.parentNode.classList&&el.parentNode.classList.contains("acts"));sm.innerHTML=(inActs?"<span class=\"fold-back\">← Retour</span>":"")+(f[3]?picto(f[3],28):"")+"<span>"+esc(f[1])+(f[4]?"<small class=\"fdesc\">"+esc(f[4])+"</small>":"")+"</span><b class=\"fplus\" aria-hidden=\"true\">+</b>";if(inActs)sm.addEventListener("click",function(){if(!d.open){S.lastFold=f[0];[].forEach.call(d.parentNode.querySelectorAll(":scope>.fold[open]"),function(o){o.open=false;});}});d.appendChild(sm);el.parentNode.insertBefore(d,el);d.appendChild(el);});actsOpen();}
+ var sm=document.createElement("summary");var inActs=!!(el.parentNode.classList&&el.parentNode.classList.contains("acts"));sm.innerHTML=(inActs?"<span class=\"fold-back\">← Retour</span>":"")+(f[3]?picto(f[3],28):"")+"<span>"+esc(f[1])+(f[4]?"<small class=\"fdesc\">"+esc(f[4])+"</small>":"")+"</span><b class=\"fplus\" aria-hidden=\"true\">+</b>";if(inActs)sm.addEventListener("click",function(){S.open=S.open||{};S.open[f[0]]=!d.open;/* noté tout de suite : l’écran peut se redessiner avant l’événement « toggle » (A11) */if(!d.open){S.lastFold=f[0];[].forEach.call(d.parentNode.querySelectorAll(":scope>.fold[open]"),function(o){o.open=false;S.open[o.getAttribute("data-fold")]=false;});}});d.appendChild(sm);el.parentNode.insertBefore(d,el);d.appendChild(el);});actsOpen();}
 function actsOpen(){[].forEach.call(document.querySelectorAll(".acts.big"),function(a){var op=a.querySelectorAll(":scope>.fold[open]");if(op.length>1){var keep=a.querySelector(':scope>.fold[open][data-fold="'+(S.lastFold||"")+'"]')||op[0];[].forEach.call(op,function(x){if(x!==keep)x.open=false;});}var o=!!a.querySelector(":scope>.fold[open]");a.classList.toggle("has-open",o);var w=a.closest(".acts-wrap");if(w)w.classList.toggle("has-open",o);});}
 function renderHome(){
  var hr=new Date().getHours();
@@ -1126,7 +1126,7 @@ function renderBilan(){
   h+='<details class="bk-more"'+(S.printing?' open':'')+'><summary>Le détail</summary>'+det+'</details></section>';});
  h+='</div>';
  var nm=addDays(last,1);var pend=S.ideas.filter(function(x){return x.status==="proposee"&&!isArch(x.child);}).length;
- h+='<section class="card sunday"><h2>Préparer la semaine</h2><p class="det">15 minutes le dimanche, en famille.</p><ul class="sun-list">'+SUNDAY.map(function(z){var id="sunday|"+nm+"|"+z[0];return '<li><label><input type="checkbox" class="chk" data-id="'+esc(id)+'"'+(S.done[id]?" checked":"")+'> <span>'+esc(z[1])+(z[0]==="ideas"&&pend?' <b>('+pend+' à valider)</b>':'')+'</span></label></li>';}).join("")+'</ul></section>';
+ h+='<section class="card sunday"><h2>Préparer la semaine</h2><p class="det">15 minutes le dimanche, en famille.</p><ul class="sun-list">'+SUNDAY.filter(function(z){var o=offOf(nm);return z[0]!=="sacs"||!o||o.k!=="vac";}).map(function(z){var id="sunday|"+nm+"|"+z[0];return '<li><label><input type="checkbox" class="chk" data-id="'+esc(id)+'"'+(S.done[id]?" checked":"")+'> <span>'+esc(z[1])+(z[0]==="ideas"&&pend?' <b>('+pend+' à valider)</b>':'')+'</span></label></li>';}).join("")+'</ul></section>';
  return h;}
 /* ------------------------------------------------------------ emploi du temps de la semaine (0.16) */
 var TT_CAT={ecole:["École","#E3F1F4","#0D3B45","#0E5E6F"],cours:["Cours et soutien","#EFEAFE","#3D2A7A","#6B4FD8"],sport:["Sport","#FFE5DD","#7A2412","#FF6B4A"]};
@@ -2213,6 +2213,12 @@ function kdBed(d){return d.bed||defBed(d.k);}
 function kdTheme(d){if(d.theme&&THEMES[d.theme])return d.theme;var u=children().map(themeName);return DEFAULT_THEMES.concat(Object.keys(THEMES)).filter(function(n){return n!=="Graphite"&&u.indexOf(n)<0;})[0]||"Lagon";}
 /* primaire (0.36) : heures d'école, durée au plus par soir, qui coche, papier, écran */
 var PRI_MIN=[[15,"15 min"],[20,"20 min"],[30,"30 min"],[45,"45 min"],[60,"1 h"]];
+/* trajet de l'école à la maison (0.51) : 30 minutes proposées à tous, puis 30 minutes de goûter et de repos avant les devoirs */
+var TRAJETS=[0,5,10,15,20,25,30,40,45,50,60,75,90];
+function kTrajet(c){var n=c&&c.commute_min!=null&&c.commute_min!==""?+c.commute_min:30;return n>=0?n:30;}
+function kMin(n){return n===0?"Aucun trajet":n<60?n+" min":"1 h"+(n>60?" "+(n-60):"");}
+function kTrajetSel(cur){var l=TRAJETS.slice();if(l.indexOf(cur)<0){l.push(cur);l.sort(function(a,b){return a-b;});}
+ return '<label for="kt">Trajet de l’école à la maison<select id="kt" data-kdf="trajet" aria-describedby="kt-aide">'+l.map(function(n){return '<option value="'+n+'"'+(n===cur?" selected":"")+'>'+kMin(n)+'</option>';}).join("")+'</select></label><p id="kt-aide">Le goûter est placé à l’arrivée, puis les devoirs 30 minutes après.</p>';}
 function defMax(k){return {CP:15,CE1:15,CE2:20,CM1:20,CM2:30}[k]||20;}
 function priHours(mer,fin){var h={};[1,2,4,5].forEach(function(j){h[j]=["8h30",fin];});if(mer)h[3]=["8h30","11h30"];return h;}
 function priOf(c,d){if(!c)return {k:d.k,mer:!!d.mer,fin:d.fin||"16h30",max:+d.max||defMax(d.k),coche:d.coche||"seul",paper:ORI_PAP[d.paper]?d.paper:"Soleil",uni:/^CM/.test(d.k)&&d.uni==="grands"?"grands":"origami"};
@@ -2264,9 +2270,10 @@ function kidPage(c,p){
  if(p==="atelier"&&isPrim(c))return kTop(kPath("k/"+c.id),c.name,"Son écran")+sst+priWorld(c,priOf(c),c.name);
  if(p==="devoirs")return kTop(kPath("k/"+c.id),c.name,"Devoirs")+sst+kSource(kEdit(c))+(kidEnts(c).length?kSrcNote(c.name,kidSrc(c)):"");
  if(p==="coucher")return kTop(kPath("k/"+c.id),c.name,"Coucher")+sst+'<section class="card f"><label for="kb">Les soirs d’école<select id="kb" data-kdf="bed">'+hourOpts(1200,1320,c.bedtime||"21h15")+'</select></label><label for="kbs">Les soirs de sport tardif<select id="kbs" data-kdf="bedsport">'+hourOpts(1200,1320,c.bedtime_sport||c.bedtime||"21h15")+'</select></label></section>';
+ if(p==="trajet")return kTop(kPath("k/"+c.id),c.name,"Trajet")+sst+'<section class="card f">'+kTrajetSel(kTrajet(c))+'</section><p class="knote">Son planning suit à la prochaine synchro.</p>';
  if(p==="couleur")return kTop(kPath("k/"+c.id),c.name,"Couleur de héros")+sst+'<section class="card">'+kSwatches(themeName(c),'data-th="'+esc(c.id)+'|')+'</section>';
  var row=function(x,t,s){return goBtn("pline setrow",kPath("k/"+c.id+"/"+x),'<span class="al-t">'+t+'<small>'+esc(s)+'</small></span><span class="chev" aria-hidden="true">›</span>');},o=c.ed_same_as&&child(c.ed_same_as),last=children().length<2;
- h=kTop(kPath(),"Enfants",c.name)+row("prenom","Prénom",c.name)+row("classe","Classe",klass(c)||classOf(c)||"à choisir")+(isPrim(c)?row("devoirs","École et devoirs",(function(v){return "fin à "+v.fin.replace("h"," h ")+", "+(v.max===60?"1 h":v.max+" min")+" au plus par soir";})(priOf(c))):row("devoirs","Devoirs",kidSrc(c)==="aucun"?"Missions ajoutées à la main":entTxt(kidEnts(c))+(o?", même classe que "+o.name:"")))+row("coucher","Coucher, les soirs d’école",(c.bedtime||"21h15").replace("h"," h "))+(isPrim(c)?row("atelier","Son écran",isOri(c)?"Atelier d’origami, papier "+oriPaper(c):"Écran des grands, "+themeName(c)):row("couleur","Couleur de héros",themeName(c)));
+ h=kTop(kPath(),"Enfants",c.name)+row("prenom","Prénom",c.name)+row("classe","Classe",klass(c)||classOf(c)||"à choisir")+(isPrim(c)?row("devoirs","École et devoirs",(function(v){return "fin à "+v.fin.replace("h"," h ")+", "+(v.max===60?"1 h":v.max+" min")+" au plus par soir";})(priOf(c))):row("devoirs","Devoirs",kidSrc(c)==="aucun"?"Missions ajoutées à la main":entTxt(kidEnts(c))+(o?", même classe que "+o.name:"")))+row("trajet","Trajet de l’école à la maison",kMin(kTrajet(c)))+row("coucher","Coucher, les soirs d’école",(c.bedtime||"21h15").replace("h"," h "))+(isPrim(c)?row("atelier","Son écran",isOri(c)?"Atelier d’origami, papier "+oriPaper(c):"Écran des grands, "+themeName(c)):row("couleur","Couleur de héros",themeName(c)));
  return h+(last?'<p class="karch">Il faut garder au moins un enfant.</p>':'<button type="button" class="linkbtn del karchb" data-kd="arch|'+esc(c.id)+'">Archiver '+esc(c.name)+'</button>');}
 function kidAdd(step){
  var d=kdGet(),n=kdName(d),h;if(step>1&&(!kdOk(d)||kdTaken(n)))step=1;
@@ -2274,11 +2281,11 @@ function kidAdd(step){
  if(step===1)return kTop(kPath(),"Enfants","Ajouter un enfant",1,"qui ?")+'<section class="card f"><label for="kd-name">Son prénom<input id="kd-name" type="text" autocomplete="off" maxlength="40" placeholder="ex. Zoé" value="'+esc(d.name)+'"></label><p class="msg err" id="kd-err" role="alert"'+(S.kdErr?"":" hidden")+'>'+esc(S.kdErr||"")+'</p><h2>Sa classe</h2>'+kClasses(d.k)+'</section>'+next("next1","Suivant",!kdOk(d));
  var pr=klLevel(d.k)==="primaire"?priOf(null,d):null;
  if(step===2&&pr)return kTop(kPath("ajout"),"Étape 1","Ajouter "+n,2,"école et devoirs")+priSchool(pr)+next("next2","Suivant");
- if(pr)return kTop(kPath("ajout/2"),"Étape 2","Ajouter "+n,3,"son univers")+(S.sst&&S.sst.k==="enfants"?sstHtml("enfants"):"")+priWorld(null,pr,n)+'<section class="card"><div class="f"><label for="kb">Coucher, les soirs d’école<select id="kb" data-kdf="bed">'+hourOpts(1200,1290,kdBed(d))+'</select></label></div></section><section class="card kok"><h2>'+esc(n)+', '+esc(d.k)+'</h2><p>École : jusqu’à '+esc(pr.fin.replace("h"," h "))+(pr.mer?", et le mercredi matin":"")+'<br>Devoirs : '+(pr.max===60?"1 h":pr.max+" min")+' au plus par soir<br>Coucher : '+esc(kdBed(d).replace("h"," h "))+'</p></section>'+next("add","Ajouter "+n);
+ if(pr)return kTop(kPath("ajout/2"),"Étape 2","Ajouter "+n,3,"son univers")+(S.sst&&S.sst.k==="enfants"?sstHtml("enfants"):"")+priWorld(null,pr,n)+'<section class="card"><div class="f"><label for="kb">Coucher, les soirs d’école<select id="kb" data-kdf="bed">'+hourOpts(1200,1290,kdBed(d))+'</select></label>'+kTrajetSel(kTrajet(d))+'</div></section><section class="card kok"><h2>'+esc(n)+', '+esc(d.k)+'</h2><p>École : jusqu’à '+esc(pr.fin.replace("h"," h "))+(pr.mer?", et le mercredi matin":"")+'<br>Devoirs : '+(pr.max===60?"1 h":pr.max+" min")+' au plus par soir<br>Trajet : '+esc(kMin(kTrajet(d)))+'<br>Coucher : '+esc(kdBed(d).replace("h"," h "))+'</p></section>'+next("add","Ajouter "+n);
  if(step===2)return kTop(kPath("ajout"),"Étape 1","Ajouter "+n,2,"ses devoirs")+kSource({id:"",k:d.k,src:d.src,same:d.same,hours:kdHours(d)})+(ENTS[d.src]?kSrcNote(n,d.src):"")+next("next2","Suivant");
  var o=ENTS[d.src]&&d.same&&child(d.same);
- h=kTop(kPath("ajout/2"),"Étape 2","Ajouter "+n,3,"ses soirées")+(S.sst&&S.sst.k==="enfants"?sstHtml("enfants"):"")+'<section class="card"><div class="f"><label for="kb">Coucher, les soirs d’école<select id="kb" data-kdf="bed">'+hourOpts(1200,1320,kdBed(d))+'</select></label></div><h2>Sa couleur de héros</h2>'+kSwatches(kdTheme(d),'data-kd="th|')+'</section>';
- return h+'<section class="card kok"><h2>'+esc(n)+', '+esc(d.k)+'</h2><p>Devoirs : '+(d.src==="aucun"?"ajoutés à la main":ENTS[d.src]+(o?", même classe que "+esc(o.name):""))+'<br>Coucher : '+esc(kdBed(d).replace("h"," h "))+'<br>Couleur : '+esc(kdTheme(d))+'</p></section>'+next("add","Ajouter "+n);}
+ h=kTop(kPath("ajout/2"),"Étape 2","Ajouter "+n,3,"ses soirées")+(S.sst&&S.sst.k==="enfants"?sstHtml("enfants"):"")+'<section class="card"><div class="f"><label for="kb">Coucher, les soirs d’école<select id="kb" data-kdf="bed">'+hourOpts(1200,1320,kdBed(d))+'</select></label>'+kTrajetSel(kTrajet(d))+'</div><h2>Sa couleur de héros</h2>'+kSwatches(kdTheme(d),'data-kd="th|')+'</section>';
+ return h+'<section class="card kok"><h2>'+esc(n)+', '+esc(d.k)+'</h2><p>Devoirs : '+(d.src==="aucun"?"ajoutés à la main":ENTS[d.src]+(o?", même classe que "+esc(o.name):""))+'<br>Trajet : '+esc(kMin(kTrajet(d)))+'<br>Coucher : '+esc(kdBed(d).replace("h"," h "))+'<br>Couleur : '+esc(kdTheme(d))+'</p></section>'+next("add","Ajouter "+n);}
 function kidDone(id){
  var c=child(id);if(!c){var d=kdGet();return kTop(kPath(),"Enfants","Pas encore ajouté")+'<section class="card"><p>'+(kdName(d)?esc(kdName(d))+" n’a pas pu être enregistré. Vos réponses sont gardées : réessayez dans un moment.":"Ce profil n’existe pas.")+'</p></section>'+(kdOk(d)?goBtn("btn kadd",kPath("ajout/3"),"Réessayer",{rep:1}):"");}
  var o=offOf(TODAY),vac=o&&o.k==="vac",ed=kidEnts(c).length>0,x=ed?(vac?"Pendant les vacances, "+entTxt(kidEnts(c))+" est parfois fermé. La synchro essaie matin et soir : ses devoirs arrivent dès qu’il est ouvert, au plus tard à la rentrée.":"Sur le PC de la maison, double-cliquez sur « Synchro planning ». Ses devoirs arrivent juste après."):isPrim(c)?"Ajoutez sa première mission dans Parents → Actions → Mission. Elle apparaît tout de suite dans sa journée.":"Ajoutez ses missions dans Parents → Actions → Mission. Elles entrent dans son planning à la prochaine synchro.";
@@ -2288,8 +2295,8 @@ function kidsHtml(){var r=kRoute(),c;
  if(r[0]==="pret")return kidDone(r[1]);
  if(r[0]==="k"&&(c=child(r[1]))&&!c.archived)return kidPage(c,r[2]);
  return kidList();}
-function kidMake(d){var k={id:kidId(kdName(d)),name:kdName(d),meta:"Élève · "+d.k,level:klLevel(d.k),bedtime:kdBed(d),bedtime_sport:bedSport(kdBed(d)),commute_min:30,theme:kdTheme(d),activities:[],added:new Date().toISOString()};
- if(k.level==="primaire"){var v=priOf(null,d);k.source="aucun";k.school_fallback=priHours(v.mer,v.fin);k.max_min=v.max;k.coche=v.coche;k.paper=v.paper;k.commute_min=15;if(v.uni==="grands")k.univers="grands";}
+function kidMake(d){var k={id:kidId(kdName(d)),name:kdName(d),meta:"Élève · "+d.k,level:klLevel(d.k),bedtime:kdBed(d),bedtime_sport:bedSport(kdBed(d)),commute_min:kTrajet(d),theme:kdTheme(d),activities:[],added:new Date().toISOString()};
+ if(k.level==="primaire"){var v=priOf(null,d);k.source="aucun";k.school_fallback=priHours(v.mer,v.fin);k.max_min=v.max;k.coche=v.coche;k.paper=v.paper;if(v.uni==="grands")k.univers="grands";}
  else if(d.src==="aucun"){k.source="aucun";k.school_fallback=jcopy(kdHours(d));}
  else{if(d.src==="pronote")k.source="pronote";var o=d.same&&child(d.same);if(o)k.ed_same_as=o.ed_same_as||o.id;}
  return k;}
@@ -2299,9 +2306,9 @@ function kdClick(t){var x=t.getAttribute("data-kd"),p=x.split("|"),r=kRoute(),c=
  if(p[0]==="k"){
   if(!c){kdSet(function(z){z.k=p[1];if(z.same&&!kSame(z.k,"").some(function(s){return s.id===z.same;}))z.same="";delete z.hours;delete z.bed;});reFocus('[data-kd="'+x+'"]');return;}
   if(klass(c)===p[1])return;
-  kidSet(c.id,["meta","level","source","ed_same_as","school_fallback","max_min","bedtime","bedtime_sport","commute_min","univers"],function(z){var a=klLevel(klass(z)),b=klLevel(p[1]);
-   if(b==="primaire"){if(a!==b){z.source="aucun";delete z.ed_same_as;z.school_fallback=priHours(false,"16h30");z.bedtime="20h30";z.bedtime_sport="20h45";z.commute_min=15;z.max_min=defMax(p[1]);}else if(!z.max_min||+z.max_min===defMax(klass(z)))z.max_min=defMax(p[1]);if(!/^CM/.test(p[1]))delete z.univers;}
-   else if(a==="primaire"){z.source="aucun";z.school_fallback=defHours(p[1]);z.bedtime=defBed(p[1]);z.bedtime_sport=bedSport(z.bedtime);z.commute_min=30;delete z.max_min;delete z.univers;}
+  kidSet(c.id,["meta","level","source","ed_same_as","school_fallback","max_min","bedtime","bedtime_sport","univers"],function(z){var a=klLevel(klass(z)),b=klLevel(p[1]);
+   if(b==="primaire"){if(a!==b){z.source="aucun";delete z.ed_same_as;z.school_fallback=priHours(false,"16h30");z.bedtime="20h30";z.bedtime_sport="20h45";z.max_min=defMax(p[1]);}else if(!z.max_min||+z.max_min===defMax(klass(z)))z.max_min=defMax(p[1]);if(!/^CM/.test(p[1]))delete z.univers;}
+   else if(a==="primaire"){z.source="aucun";z.school_fallback=defHours(p[1]);z.bedtime=defBed(p[1]);z.bedtime_sport=bedSport(z.bedtime);delete z.max_min;delete z.univers;}
    var m=String(z.meta||"");z.meta=(/·\s*[^·]*$/.test(m)?m.replace(/\s*·\s*[^·]*$/,""):m||"Élève")+" · "+p[1];z.level=klLevel(p[1]);});reFocus('[data-kd="'+x+'"]');return;}
  if(p[0]==="pri"){priSet(c,p[1],p[1]==="mer"?p[2]==="1":p[1]==="max"?+p[2]:p[2]);reFocus('[data-kd="'+x+'"]');return;}
  if(p[0]==="th"){kdSet(function(z){z.theme=p[1];});reFocus('[data-kd="'+x+'"]');return;}
@@ -2320,8 +2327,9 @@ function kdClick(t){var x=t.getAttribute("data-kd"),p=x.split("|"),r=kRoute(),c=
 }
 function kdChange(x){var f=x.getAttribute("data-kdf"),r=kRoute(),c=r[0]==="k"?child(r[1]):null,val=x.value;
  if(f==="pri|fin"){priSet(c,"fin",val);reFocus("#pri-fin");return;}
- if(!c){kdSet(function(d){if(f==="bed")d.bed=val;else{var v=kSrcSet({src:d.src,same:d.same,hours:jcopy(kdHours(d))},f,val);d.src=v.src;d.same=v.same;if(v.src==="aucun")d.hours=v.hours;}});}
+ if(!c){kdSet(function(d){if(f==="bed")d.bed=val;else if(f==="trajet")d.commute_min=+val;else{var v=kSrcSet({src:d.src,same:d.same,hours:jcopy(kdHours(d))},f,val);d.src=v.src;d.same=v.same;if(v.src==="aucun")d.hours=v.hours;}});}
  else if(f==="bed")kidSet(c.id,["bedtime","bedtime_sport"],function(z){z.bedtime=val;if(mins(z.bedtime_sport||"21h15")<mins(val))z.bedtime_sport=val;});
+ else if(f==="trajet")kidSet(c.id,["commute_min"],function(z){z.commute_min=+val;});
  else if(f==="bedsport")kidSet(c.id,["bedtime_sport"],function(z){z.bedtime_sport=val;});
  else{var v=kSrcSet(kEdit(c),f,val),o=v.same&&child(v.same);
   kidSet(c.id,["source","ed_same_as","school_fallback"],function(z){if(v.src==="aucun"){z.source="aucun";delete z.ed_same_as;z.school_fallback=jcopy(v.hours);}else{if(v.src==="pronote")z.source="pronote";else delete z.source;if(o)z.ed_same_as=o.ed_same_as||o.id;else delete z.ed_same_as;}});}

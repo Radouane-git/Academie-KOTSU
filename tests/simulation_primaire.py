@@ -36,7 +36,7 @@ def kid(k="CE2", **x):
     if x.pop("mer", False):
         f["3"] = ["8h30", "11h30"]
     return dict({"id": "malo", "name": "Malo", "meta": "Élève · " + k, "level": "primaire", "source": "aucun", "school_fallback": f,
-                 "bedtime": "20h30", "bedtime_sport": "20h45", "commute_min": 15, "activities": []}, **x)
+                 "bedtime": "20h30", "bedtime_sport": "20h45", "commute_min": 30, "activities": []}, **x)
 
 
 def semaine(cfg, lun, data, ex, **k):

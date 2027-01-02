@@ -297,13 +297,17 @@ Le planning est recalculé à chaque synchronisation (7h et 18h). Réglages dans
 - Une durée écrite dans la consigne (« 15 min ») est respectée.
 
 ### 5.2 Organisation de la soirée
-- Goûter et pause sans écran en rentrant, puis le travail par blocs avec pauses.
+- Jour d'école : fin du dernier cours + **trajet** (réglé par enfant, 30 minutes par défaut, 0.51) = goûter ; les devoirs commencent 30 minutes après.
+  La fin des cours vient de l'ENT, sinon des heures d'école données par les parents. Travail par blocs, avec des pauses.
+- Jour sans cours : goûter à 16h00, **16h30 pendant les vacances** (0.51), jamais au milieu d'une mission.
 - Avant le dîner : relire les leçons, préparer le sac, une corvée (elles tournent entre les enfants).
 - **Météo du lendemain** (0.24) : sous « Préparer le sac de demain » (et « Préparer la semaine » le dimanche), une
   pastille : pictogramme du temps, températures du matin et de l'après-midi, risque de pluie s'il dépasse 20 %.
   Source Open-Meteo (citée en petit), gratuite et sans compte. Un seul point, le centre du département, réglé dans
   Paramètres → « Météo du lendemain » (jamais de commune ni de coordonnées dans le dépôt). Copie gardée 3 h sur l'appareil ; sans réseau, la dernière copie ; sans réglage, rien ne s'affiche.
 - Grand rangement le mercredi, draps le samedi.
+- **Vacances** (0.51) : ni « Préparer la semaine » ni sac à préparer, sauf la veille de la rentrée. Une séance « Vérifier mon matériel » de 20 minutes,
+  3 jours avant la rentrée (la veille si c'est férié), si les vacances durent au moins une semaine. Dans le bilan, le geste « Préparer les sacs » disparaît si la semaine suivante est en vacances.
 - **Aucun devoir après le sport.**
 - Écrans coupés 45 minutes avant le coucher.
 

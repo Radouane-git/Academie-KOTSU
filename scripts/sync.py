@@ -468,7 +468,7 @@ def synchro_famille(db: Supa, acces: set[str] | frozenset[str] = frozenset({"ed"
             db.set_kv("calendrier_scolaire", new_cache)
     except Exception:  # noqa: BLE001 : le calendrier ne doit jamais bloquer la synchro
         periods = []
-    off = calendrier.off_days(weeks[0], weeks[-1] + timedelta(days=6), periods)
+    off = calendrier.off_days(weeks[0] - timedelta(days=7), weeks[-1] + timedelta(days=6), periods)   # 7 jours de plus : reconnaître un pont (0.51)
     next_vac = next((p for p in periods if p["end"] > today.isoformat()), None)
     cal_info = {"zone": str(cfg.get("zone_vacances") or "C"), "etat": cal_state, "next": next_vac}
 

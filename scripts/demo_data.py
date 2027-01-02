@@ -79,7 +79,7 @@ def homework(monday):
 
 # profil de primaire, montré seulement avec « ?demo&primaire » (0.36.0) : la famille de la démo reste la même pour la recette
 MALO = {"id": "malo", "name": "Malo", "meta": "8 ans · CE2", "level": "primaire", "source": "aucun", "max_min": 20, "coche": "seul", "paper": "Soleil",
-        "school_fallback": {j: ["8h30", "16h30"] for j in "1245"}, "commute_min": 15, "bedtime": "20h30", "bedtime_sport": "20h45",
+        "school_fallback": {j: ["8h30", "16h30"] for j in "1245"}, "commute_min": 30, "bedtime": "20h30", "bedtime_sport": "20h45",
         "activities": [{"wd": 3, "start": "14h00", "end": "15h30", "label": "Dessin"}]}
 
 

@@ -159,8 +159,8 @@ def main():
 
     # 8) enfant sans ENT : plus d'« agenda EcoleDirecte » (A14)
     H = {str(j): ["8h30", "16h30"] for j in range(1, 6)}
-    rc, d8 = run(ECOLE, famille(sarah={"source": "aucun", "school_fallback": H}))
-    blocs = {c: json.dumps(d8.plan(S1)["data"]["children"][c]["blocks"], ensure_ascii=False) for c in ("leo", "sarah")}
+    rc, d8 = run("2026-12-10", famille(sarah={"source": "aucun", "school_fallback": H}))   # un dimanche d'école : en vacances, plus de semaine à préparer (0.51)
+    blocs = {c: json.dumps(d8.plan("2026-12-07")["data"]["children"][c]["blocks"], ensure_ascii=False) for c in ("leo", "sarah")}
     ok("Dimanche : « Agenda » seul sans ENT, « Agenda EcoleDirecte » sinon", "EcoleDirecte" not in blocs["sarah"] and "genda, devoirs" in blocs["sarah"] and "genda EcoleDirecte" in blocs["leo"])
 
     # 9) une ancienne copie (avant la 0.48.0) reste lisible

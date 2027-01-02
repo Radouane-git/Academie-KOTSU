@@ -5,6 +5,18 @@ Numérotation : `MAJEUR.MINEUR.CORRECTIF` (ex. 0.2.1).
 - **mineur** (0.**2**.0) : une nouveauté (un réglage, un écran, une règle de planning) ;
 - **majeur** (**1**.0.0) : la version jugée stable après plusieurs semaines d'usage réel.
 
+## [0.51.0] – 2027-01-02
+
+**Le trajet se règle pour chaque enfant, et les vacances sont plus légères.** Aucun bloc SQL. Le planning change à la synchro suivante.
+- **Trajet de l'école à la maison** : à l'ajout d'un enfant et sur sa fiche (Paramètres → Enfants). 30 minutes proposées à tous, primaire compris (15 avant).
+  Le goûter est placé à l'arrivée, les devoirs 30 minutes après. Les enfants déjà inscrits gardent leur réglage.
+- **Goûter** : 16h30 pendant les vacances ; jamais au milieu d'une mission, il vient juste après.
+- **Vacances** : plus de « Préparer la semaine » ni de sac. À la place, une séance de 20 minutes « Vérifier mon matériel », 3 jours avant la rentrée
+  (la veille si c'est un jour férié), pour des vacances d'au moins une semaine.
+- **Parents → Actions** : une tuile qu'on vient d'ouvrir ne se referme plus si l'écran se redessine au même instant (A11).
+- Tests : `simulation_gouter.py` et `recette_trajet.py` (nouveaux).
+- Documentation : changer un mot de passe sans jamais envoyer d'e-mail.
+
 ## [0.50.0] – 2026-12-28
 
 **Pronote dans KOTSU, à l'essai, pour une famille qui l'a accepté par écrit.** Aucun bloc SQL.

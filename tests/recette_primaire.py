@@ -1,9 +1,11 @@
 # 0.36.0 : primaire et atelier d'origami. 1) démo « ?demo&primaire » (Malo) ; 2) avec une fausse base (aucune vraie donnée).
 # Site servi sur le port 8765 depuis site/. Préversion : python3 tests/recette_primaire.py "http://localhost:8765/preview/?demo"
-import asyncio, datetime, json
+import asyncio, datetime, json, os, sys
 from playwright.async_api import async_playwright
 from navigateur import CHROME
 from recette_saisie import FAKE, INIT, RACINE, U
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "scripts"))
+import demo_data  # noqa: E402
 R = []
 def ok(n, c, i=""): R.append(("OK " if c else "ÉCHEC ") + n + ("" if c or i == "" else " — " + str(i)))
 TOURS = "for (const k of ['ori-jour','ori-semaine','ori-collection']) localStorage.setItem('kotsu-tour-'+k,'1');"
@@ -14,6 +16,8 @@ MES = """()=>{const W=document.documentElement;const v=e=>e.offsetParent&&!e.clo
 
 async def page(b, w=390, h=844, extra=(), j=J):
     ctx = await b.new_context(viewport={"width": w, "height": h}, service_workers="block")
+    dem = json.dumps(demo_data.demo(datetime.date.fromisoformat(J)), ensure_ascii=False)   # la démo de ce jour-là, quelle que soit celle du site
+    await ctx.route("**/demo.json*", lambda r: r.fulfill(body=dem, content_type="application/json"))
     for x in (INIT, TOURS) + tuple(extra): await ctx.add_init_script(x)
     await ctx.clock.install(time=datetime.datetime.fromisoformat(j + "T17:00:00")); pg = await ctx.new_page(); pg.set_default_timeout(6000); errs = []; pg.on("pageerror", lambda e: errs.append(str(e)))
     async def go(x): await pg.evaluate("h=>{location.hash=h}", "#" + x); await pg.wait_for_timeout(250)

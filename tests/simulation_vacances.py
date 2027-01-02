@@ -113,6 +113,23 @@ def main():
                     check(not any(lbl.startswith("Préparer la semaine") for lbl in labels), f"{k} : « Préparer la semaine » en double la veille de la rentrée")
             else:
                 check(not rythme, f"{k} : rappel de rythme un jour d'école")
+            # 0.51 : goûter de vacances à 16h30 au plus tôt, ni semaine ni sac à préparer, matériel 3 jours avant la rentrée
+            vac = bool(o) and o["k"] == "vac"
+            veille = vac and o.get("rentree") == (d + timedelta(days=1)).isoformat()
+            mat = [b for b in bl if b["l"].startswith("Vérifier mon matériel")]
+            if vac:
+                g = [b for b in bl if b["l"] == "Goûter"]
+                check(all(planner.m("16h30") <= planner.m(b["t"]) <= planner.m("17h15") for b in g), f"{k} : goûter de vacances à {[b['t'] for b in g]}")
+                if not veille:
+                    check(not any("sac de demain" in lbl or lbl.startswith("Préparer la semaine") for lbl in labels), f"{k} : sac ou semaine à préparer en vacances")
+                ren = date.fromisoformat(o["rentree"])
+                veut = ren - timedelta(days=3)
+                while veut in calendrier.feries(veut.year):   # jamais un jour férié (1er janvier) : la veille
+                    veut -= timedelta(days=1)
+                long = (off.get((ren - timedelta(days=7)).isoformat()) or {}).get("rentree") == o["rentree"]
+                check(len(mat) == (1 if d == veut and long else 0), f"{k} : {len(mat)} séance(s) de matériel, attendue le {veut}")
+            else:
+                check(not mat, f"{k} : matériel hors vacances")
             # horaires des vacances (0.26.1) : lever 9h30 au plus tôt, coucher 23h30 les soirs de vacances,
             # coucher habituel (22h00 au plus tard) la veille de la rentrée et hors vacances
             bed = planner.m(bl[-1]["t"])

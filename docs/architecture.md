@@ -160,7 +160,7 @@ idées `idea|<uuid>` ; objectif tenu dans la semaine `goal|<id du retour>|<lundi
 (idempotent : `create table if not exists`, `drop policy if exists`) à exécuter dans le SQL Editor.
 
 Un enfant dans `settings.famille.children` (0.35) : `id` (créé d'après le prénom, ne change plus), `name`, `meta` (« 13 ans · 4e »),
-`level` (`primaire` / `college` / `lycee`), `bedtime`, `bedtime_sport`, `theme`, `activities`, `ed_same_as` (même classe qu'un autre enfant), et :
+`level` (`primaire` / `college` / `lycee`), `bedtime`, `bedtime_sport`, `commute_min` (trajet de l'école à la maison en minutes, 30 si absent, réglé dans l'appli depuis la 0.51), `theme`, `activities`, `ed_same_as` (même classe qu'un autre enfant), et :
 `source` (`"aucun"` = pas d'ENT ; `"pronote"`, pas encore proposé ; absente = EcoleDirecte), `school_fallback` (heures d'école sans ENT, `{"1": ["8h30", "16h30"]}`,
 1 = lundi), `added` (date d'ajout), `archived` (date d'archivage), `away` (périodes d'archivage passées, pour les défis d'équipe).
 Primaire (0.36) : `max_min` (minutes de devoirs au plus par soir), `coche` (`seul` / `parent`), `paper` (couleur du papier),
