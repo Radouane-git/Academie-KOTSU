@@ -131,6 +131,7 @@ auth.users 1 ── 1 family_members * ── 1 families 1 ──< * toutes les 
 | Table | Contenu | Écrit par |
 |---|---|---|
 | `reading` | livres en cours : carnet (`notes` jsonb : epoque, narrateur, persos, lieux, chapitres, passages), fiche (`sheet` jsonb), `status` en_cours / fini, `book_id` vers `books` | site (Bibliothèque) |
+| `vocab` | carnet de vocabulaire (0.52) : `word`, `definition` (peut être vide), `source`, `page`, `sentence`, un par enfant et par mot | site (Bibliothèque) |
 | `challenges` | défis d'équipe (0.23) : `title`, `detail`, `due`, `reward`, `status`, `created_at` ; la part de chaque enfant est une ligne de `checks` (`chal|<id>|<enfant>`) | site (Parents → Actions) |
 | `settings` | clé `famille` : enfants, activités, coucher, corvées, couleurs, réglages ; clé `parent_lock` : empreinte du code parent avant la 0.43 (`{h, s, at}`), depuis un simple repère sans valeur ; clé `derniere_sauvegarde` : date de la dernière sauvegarde téléchargée (`{at}`, 0.34) | site (Paramètres), import |
 | `plans` | une ligne par semaine (`week_start`, `data` JSON, `source` : `auto` ou verrouillée) | synchro, import |

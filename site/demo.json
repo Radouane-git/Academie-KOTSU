@@ -5570,6 +5570,68 @@
    "finished": "2026-12-23"
   }
  ],
+ "vocab": [
+  {
+   "id": "v1",
+   "child": "leo",
+   "word": "accoster",
+   "definition": "Approcher un bateau du quai ou de la rive.",
+   "source": "L'Île au trésor",
+   "page": "61",
+   "sentence": null,
+   "created_at": "2026-12-11T18:00:00Z"
+  },
+  {
+   "id": "v2",
+   "child": "leo",
+   "word": "prendre le large",
+   "definition": "Partir en mer. Au figuré : s'en aller.",
+   "source": "À la radio",
+   "page": null,
+   "sentence": "Le chat a pris le large avant le bain.",
+   "created_at": "2026-12-12T18:00:00Z"
+  },
+  {
+   "id": "v3",
+   "child": "leo",
+   "word": "gaillard",
+   "definition": null,
+   "source": "L'Île au trésor",
+   "page": "24",
+   "sentence": null,
+   "created_at": "2026-12-13T18:00:00Z"
+  },
+  {
+   "id": "v4",
+   "child": "ines",
+   "word": "armateur",
+   "definition": "Personne qui équipe un bateau pour le commerce.",
+   "source": "Le Comte de Monte-Cristo (version abrégée)",
+   "page": "8",
+   "sentence": null,
+   "created_at": "2026-12-14T18:00:00Z"
+  },
+  {
+   "id": "v5",
+   "child": "ines",
+   "word": "écueil",
+   "definition": "Rocher à fleur d'eau. Au figuré : un piège.",
+   "source": "Le Comte de Monte-Cristo (version abrégée)",
+   "page": "33",
+   "sentence": "La paresse est un écueil avant un contrôle.",
+   "created_at": "2026-12-15T18:00:00Z"
+  },
+  {
+   "id": "v6",
+   "child": "ines",
+   "word": "geôlier",
+   "definition": null,
+   "source": "Le Comte de Monte-Cristo (version abrégée)",
+   "page": "52",
+   "sentence": null,
+   "created_at": "2026-12-16T18:00:00Z"
+  }
+ ],
  "challenges": [
   {
    "id": "c1",

@@ -272,6 +272,16 @@ Depuis la 0.21, quatre onglets (adresses `#parents`, `#parents/enfants`, `#paren
   Boutons Imprimer, Enregistrer en PDF (impression du navigateur) et Enregistrer en Word (fichier .doc fabriqué par le
   site). Un livre à la fois. Les parents passent par l'espace de l'enfant (pas de bouton dans l'espace Parent).
 
+### Carnet de vocabulaire (0.52)
+
+- Dans la Bibliothèque : « Mon vocabulaire » (ajouter un mot, voir mes mots) ; sur le livre en cours, « + Un mot de ce livre ».
+- Un mot : mot ou expression (seul champ obligatoire), définition, où il a été lu (livre de la bibliothèque ou texte libre),
+  page, phrase. Après un ajout, le formulaire se vide et garde le lieu de lecture pour le mot suivant.
+- Liste alphabétique (les accents ne comptent pas). Filtres : tous, « À compléter » (sans définition), un seul livre.
+  Impression, PDF et Word suivent le filtre affiché.
+- Pas de « mot du jour ». Pas de vocabulaire en primaire (pas de bibliothèque). Ajouter ou modifier demande le réseau ;
+  le texte tapé reste en brouillon sur l'appareil.
+
 ## 4 septies. Visites guidées (0.20)
 
 - Une visite par écran (table `TOURS` dans `site/app.js` : sélecteur, titre, texte). Les étapes dont l'élément est

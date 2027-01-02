@@ -159,16 +159,30 @@ def demo(today: date) -> dict:
            "books": [{"id": "b1", "child": "leo", "title": "Le Petit Prince", "author": "Antoine de Saint-Exupéry", "pages": 96, "finished": (monday - timedelta(days=9)).isoformat()},
                      {"id": "b2", "child": "leo", "title": "L'Île au trésor", "author": "Robert Louis Stevenson", "pages": 320, "finished": (monday - timedelta(days=2)).isoformat()},
                      {"id": "b3", "child": "sarah", "title": "Antigone", "author": "Jean Anouilh", "pages": 122, "finished": (monday - timedelta(days=5)).isoformat()}],
+           "vocab": vocab(),
            "challenges": [{"id": "c1", "title": "La maison rangée, tous ensemble", "detail": "Chacun range sa chambre et une pièce commune avant dimanche soir.", "due": (monday + timedelta(days=6)).isoformat(), "reward": "Une sortie au cinéma en famille", "status": "en_cours", "created_at": monday.isoformat() + "T08:00:00"}],
            "sensei": [{"id": "m1", "child": "tous", "text": "Belle semaine à tous ! Les évaluations se préparent sur 3 jours : on commence ce soir.", "created_at": monday.isoformat() + "T07:30:00"}]}
     out["primaire"] = primaire(monday, off)
     return out
 
 
+def vocab() -> list:
+    """Carnet de vocabulaire (0.52.0) : quelques mots, dont deux encore sans définition."""
+    T, M = "L'Île au trésor", "Le Comte de Monte-Cristo (version abrégée)"
+    mots = [("leo", "accoster", "Approcher un bateau du quai ou de la rive.", T, "61", None),
+            ("leo", "prendre le large", "Partir en mer. Au figuré : s'en aller.", "À la radio", None, "Le chat a pris le large avant le bain."),
+            ("leo", "gaillard", None, T, "24", None),
+            ("ines", "armateur", "Personne qui équipe un bateau pour le commerce.", M, "8", None),
+            ("ines", "écueil", "Rocher à fleur d'eau. Au figuré : un piège.", M, "33", "La paresse est un écueil avant un contrôle."),
+            ("ines", "geôlier", None, M, "52", None)]
+    return [{"id": "v%d" % i, "child": c, "word": w, "definition": d, "source": s, "page": p, "sentence": ph,
+             "created_at": "2026-12-%02dT18:00:00Z" % (10 + i)} for i, (c, w, d, s, p, ph) in enumerate(mots, 1)]
+
+
 # ---------------------------------------------------------------- famille 0 : la même famille, dans la base (0.37.0)
 FAMILLE_0 = dict(CFG, children=CFG["children"] + [MALO])
 TABLES_0 = {"extras": "extras", "ideas": "ideas", "stamps": "stamps", "reading": "reading", "tips": "tips", "teacher_notes": "teacher_notes",
-            "books": "books", "challenges": "challenges", "sensei_messages": "sensei"}
+            "books": "books", "vocab": "vocab", "challenges": "challenges", "sensei_messages": "sensei"}
 
 
 def devoirs_0(weeks: list[date]) -> dict:

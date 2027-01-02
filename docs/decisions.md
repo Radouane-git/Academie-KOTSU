@@ -65,3 +65,4 @@ Une ligne par décision importante : ce qui a été choisi et pourquoi. Les plus
 | 28/12/2026 | **« Interrogation » compte comme une évaluation, et une révision revient seulement si elle n'est pas cochée** (0.49) | choix du père ; les professeurs n'ont pas toujours coché la case, et une fiche déjà faite était redemandée |
 | 28/12/2026 | **Pronote affiché dans KOTSU pour une seule famille, à l'essai** (0.50), avec un accord écrit signé par le créateur, le parent et l'élève | accès non officiel : durée limitée, retrait automatique et complet |
 | 02/01/2027 | **Trajet réglé par enfant**, 30 minutes par défaut pour tous, puis 30 minutes de repos ; goûter à 16h30 et inventaire du matériel pendant les vacances (0.51) | même calcul pour toutes les familles ; pas de sac à préparer en vacances |
+| 02/01/2027 | **Carnet de vocabulaire** (0.52) : seul le mot est obligatoire, la définition se complète plus tard | noter pendant la lecture sans s'interrompre |

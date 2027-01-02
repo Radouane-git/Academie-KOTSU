@@ -1150,6 +1150,24 @@ details.xl.lo{display:block;padding:0}
 .conf-box .btn:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
 .brk{margin-top:var(--sp-2)}
 .brk .linkbtn{min-height:44px;padding:0 var(--sp-1)}
+/* vocabulaire (0.52.0) */
+.vocab-card{border-top:6px solid var(--child)}
+.read-card .rc-word{width:100%;margin-top:var(--sp-2)}
+.vfilters{flex-wrap:wrap}
+.vbook label{margin:0}
+#v-otherl[hidden]{display:none}
+.v-word{padding:8px 0;border-top:1px solid var(--line)}
+.v-group h3+.v-word{border-top:0}
+.v-word p{margin:2px 0 0;line-height:1.5;overflow-wrap:anywhere}
+.v-top{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.v-top b{overflow-wrap:anywhere;min-width:0}
+.vocab-list .v-edit{min-height:44px;min-width:44px;flex:none}
+.v-def{white-space:pre-line}
+.v-todo{color:var(--muted);font-style:italic}
+.v-ex{font-style:italic}
+.v-src{color:var(--muted);font-size:.9rem}
+@media print{.v-word{break-inside:avoid}.v-group h3{break-after:avoid}.vocab-list h3{break-after:avoid}}
+
 /* carnet et fiche */
 .rc-two .btn{flex:1 1 140px;margin:0}
 .rc-fin{min-height:44px;margin-top:var(--sp-2);font-size:var(--fs)}
@@ -1524,6 +1542,6 @@ button.ocell{cursor:pointer}
 <script src="lib/supabase-2.45.4.min.js" integrity="sha384-GFr3yTh5lJznCbZfpTtXnwboFsxqtTQoeTZCRHhE0579KrRmlCzen5AA8ohaB5ug" crossorigin="anonymous"></script>
 <script src="origami.js?v=0.36.0"></script>
 <script src="textes.js?v=0.50.0"></script>
-<script src="app.js?v=0.51.0"></script>
+<script src="app.js?v=0.52.0"></script>
 </body>
 </html>

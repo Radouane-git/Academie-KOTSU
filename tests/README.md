@@ -20,6 +20,7 @@ python3 tests/recette_renommage.py           # Kizuna → KOTSU : rien de perdu 
 python3 tests/recette_protections.py         # 0.41 : rien chez Google ni jsDelivr, vraies polices hors ligne, kanji présents, consignes, sauvegarde protégée
 python3 tests/recette_reperes.py             # 0.40 : mission du moment, retour au jour même, « retour » du téléphone, confirmations, comptes, emploi du temps, version, 19 couleurs (démo recalculée au 15/12/2026)
 python3 tests/recette_conseils.py            # 0.46 : un conseil du jour et cinq lignes, un contrôle en 2 touchers, le bon conseil par type de mission, retour à la mission, primaire ; 0.47 : page des parents et code parent
+python3 tests/recette_vocabulaire.py       # carnet de vocabulaire : sans définition, compléter, retirer, tri, filtres, impression, Word
 python3 tests/recette_carnet.py              # fiche du carnet de lecture : ordre des chapitres et des pages, impression sans boutons, fichier Word (téléphone et ordinateur)
 ```
 

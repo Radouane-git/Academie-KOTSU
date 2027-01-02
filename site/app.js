@@ -209,7 +209,7 @@ function loadAll(){
    S.acc=/[?&]conditions\b/.test(location.search)?[]:[{version:TXT?TXT.version:TODAY,at:TODAY+"T10:00:00Z"}];
    d=oriShift(d);if(S.demoVide)return;S.fam=d.settings.famille;S.plans=d.plans.sort(function(a,b){return a.week_start<b.week_start?-1:1;});
    try{S.done=JSON.parse(lsGet("planning-demo-done")||"{}");}catch(e){S.done={};}try{S.diff=JSON.parse(lsGet("planning-demo-diff")||"{}");}catch(e){S.diff={};}try{S.meth=JSON.parse(lsGet("planning-demo-meth")||"{}");}catch(e){S.meth={};}
-   S.sync=/[?&]ed-ferme\b/.test(location.search)?{status:"ok",ran_at:TODAY+"T07:02:00",details:{ed:"ferme_vacances",ed_erreur:"EDError",devoirs_lus_le:addDays(TODAY,-4)}}:d.sync;S.ideas=d.ideas||[];S.stamps=d.stamps||[];S.sensei=d.sensei||[];S.books=d.books||[];S.cancels=d.cancellations||[];S.notes=d.teacher_notes||[];S.tips=d.tips||[];S.reading=d.reading||[];S.extras=d.extras||[];S.challenges=d.challenges||[];oriDemo(d);S.syncOk=/[?&]synchro-ancienne\b/.test(location.search)?{ran_at:new Date(Date.now()-30*3600e3).toISOString(),status:"ok"}:null;demoExtras();rLoad();start();
+   S.sync=/[?&]ed-ferme\b/.test(location.search)?{status:"ok",ran_at:TODAY+"T07:02:00",details:{ed:"ferme_vacances",ed_erreur:"EDError",devoirs_lus_le:addDays(TODAY,-4)}}:d.sync;S.ideas=d.ideas||[];S.stamps=d.stamps||[];S.sensei=d.sensei||[];S.books=d.books||[];S.cancels=d.cancellations||[];S.notes=d.teacher_notes||[];S.tips=d.tips||[];S.reading=d.reading||[];S.vocab=d.vocab||[];S.extras=d.extras||[];S.challenges=d.challenges||[];oriDemo(d);S.syncOk=/[?&]synchro-ancienne\b/.test(location.search)?{ran_at:new Date(Date.now()-30*3600e3).toISOString(),status:"ok"}:null;demoExtras();rLoad();start();
   });
  }
  return Promise.all([
@@ -228,9 +228,11 @@ function loadAll(){
   sb.from("reading").select("*").order("created_at",{ascending:false}),
   sb.from("challenges").select("*").order("created_at",{ascending:false}),
   sb.from("sync_log").select("ran_at,status").eq("status","ok").order("ran_at",{ascending:false}).limit(1),
-  sb.from("acceptations").select("version,at")
+  sb.from("acceptations").select("version,at"),
+  selectAll("vocab")
  ]).then(function(r){
   S.acc=r[15].error?null:(r[15].data||[]);
+  S.vocabMissing=!!r[16].error;S.vocab=r[16].error?[]:(r[16].data||[]);
   S.syncOk=(!r[14].error&&r[14].data&&r[14].data[0])||null;
   S.challengesMissing=!!r[13].error;S.challenges=r[13].error?[]:(r[13].data||[]);
   S.readingMissing=!!r[12].error;S.reading=r[12].error?[]:(r[12].data||[]);rLoad();
@@ -279,7 +281,7 @@ function refreshChecks(){if(S.offline||S.gone||!sb)return;var began=Date.now();s
 function softRender(){var a=document.activeElement;if(a&&root.contains(a)&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)&&!a.classList.contains("chk"))return;var y=window.scrollY;render();if(Math.abs(window.scrollY-y)>1)window.scrollTo(0,y);}
 
 /* ------------------------------------------------------------ sauvegarde (0.17) */
-var BK_TABLES=["checks","extras","ideas","stamps","sensei_messages","books","cancellations","teacher_notes","tips","reading","challenges"];
+var BK_TABLES=["checks","extras","ideas","stamps","sensei_messages","books","cancellations","teacher_notes","tips","reading","challenges","vocab"];
 function bkMark(txt){
  if(S.offline){flash("backup",txt+" Vous êtes hors ligne : elle ne contient que la copie de cet appareil. Refaites-la quand le réseau sera revenu.");return;}
  var at=new Date().toISOString();if(DEMO){S.lastBk=at;flash("backup",txt);return;}
@@ -305,7 +307,7 @@ function dlFile(txt,type,name){var a=document.createElement("a");a.href=URL.crea
 function sansFam(x){var o={};for(var k in x)if(k!=="family_id")o[k]=x[k];return o;}
 /* toutes les données de la famille, relues dans la base (démo et hors ligne : ce que l'appareil a) */
 function bkData(){
- if(DEMO||S.offline){var ck={};Object.keys(S.done).forEach(function(k){ck[k]=1;});return Promise.resolve({format:"kotsu-sauvegarde",version:1,at:new Date().toISOString(),settings:{famille:S.fam},plans:S.plans,checks:ck,tables:{extras:S.extras,ideas:S.ideas,stamps:S.stamps,books:S.books,teacher_notes:S.notes,tips:S.tips,reading:S.reading||[]}});}
+ if(DEMO||S.offline){var ck={};Object.keys(S.done).forEach(function(k){ck[k]=1;});return Promise.resolve({format:"kotsu-sauvegarde",version:1,at:new Date().toISOString(),settings:{famille:S.fam},plans:S.plans,checks:ck,tables:{extras:S.extras,ideas:S.ideas,stamps:S.stamps,books:S.books,teacher_notes:S.notes,tips:S.tips,reading:S.reading||[],vocab:S.vocab||[]}});}
  return Promise.all([sb.from("settings").select("*"),sb.from("plans").select("*")].concat(BK_TABLES.map(function(t){return t==="teacher_notes"&&S.srv?sb.rpc("parents_lire",{p_cle:cle()}).then(function(q){
    if(q.error||!q.data.ouvert)throw new Error(q.error?q.error.message:"le code parent est à retaper (fermez puis rouvrez l’espace Parents)");return {data:q.data.retours,error:null};}):selectAll(t);}))).then(function(r){
   if(r[0].error||r[1].error)throw new Error((r[0].error||r[1].error).message);
@@ -332,9 +334,9 @@ function showLine(k){var d=[].filter.call(root.querySelectorAll("details[data-mo
 /* ------------------------------------------------------------ hors ligne (0.17) */
 var SNAP="kotsu-snap",QUEUE="kotsu-queue";
 function saveSnap(){if(DEMO||S.offline||S.gone)return;try{var ck=Object.keys(S.done).map(function(id){var r={id:id};if(S.diff[id])r.difficulty=S.diff[id];if(S.meth[id]){r.method=S.meth[id].m.join(",");r.minutes=S.meth[id].min;}return r;});
- localStorage.setItem(SNAP,JSON.stringify({at:new Date().toISOString(),fam:S.fam,lock:S.lock,lastBk:S.lastBk,plans:S.plans,checks:ck,extras:S.extras,sync:S.sync,syncOk:S.syncOk||null,ideas:S.ideas,stamps:S.stamps,sensei:S.sensei,books:S.books,cancels:S.cancels,notes:pubNotes(S.notes),tips:S.tips,reading:S.reading}));}catch(e){}}
+ localStorage.setItem(SNAP,JSON.stringify({at:new Date().toISOString(),fam:S.fam,lock:S.lock,lastBk:S.lastBk,plans:S.plans,checks:ck,extras:S.extras,sync:S.sync,syncOk:S.syncOk||null,ideas:S.ideas,stamps:S.stamps,sensei:S.sensei,books:S.books,cancels:S.cancels,notes:pubNotes(S.notes),tips:S.tips,reading:S.reading,vocab:S.vocab}));}catch(e){}}
 function loadSnap(){var d=null;try{d=JSON.parse(localStorage.getItem(SNAP)||"null");}catch(e){}if(!d||!d.plans)return false;
- S.fam=d.fam;S.lock=d.lock||null;S.lastBk=d.lastBk||null;S.plans=d.plans;readChecks(d.checks);S.extras=d.extras||[];S.sync=d.sync||null;S.syncOk=d.syncOk||null;S.ideas=d.ideas||[];S.stamps=d.stamps||[];S.sensei=d.sensei||[];S.books=d.books||[];S.cancels=d.cancels||[];S.notes=pubNotes(d.notes||[]);S.tips=d.tips||[];S.reading=d.reading||[];
+ S.fam=d.fam;S.lock=d.lock||null;S.lastBk=d.lastBk||null;S.plans=d.plans;readChecks(d.checks);S.extras=d.extras||[];S.sync=d.sync||null;S.syncOk=d.syncOk||null;S.ideas=d.ideas||[];S.stamps=d.stamps||[];S.sensei=d.sensei||[];S.books=d.books||[];S.cancels=d.cancels||[];S.notes=pubNotes(d.notes||[]);S.tips=d.tips||[];S.reading=d.reading||[];S.vocab=d.vocab||[];
  queueGet().forEach(function(q){if(q.v)S.done[q.id]=1;else delete S.done[q.id];});
  S.offline=d.at;rLoad();return true;}
 function goOffline(){if(!loadSnap())return false;start();return true;}
@@ -1280,6 +1282,7 @@ function goBtn(cls,h,txt,o){o=o||{};return '<button class="'+cls+'" type="button
 function readingCard(c,r){var n=rCount(r);
  return '<section class="card read-card"><div class="rc-head">'+picto("Lecture",44)+'<div><span class="kicker acc">Je lis en ce moment</span><h2>'+esc(r.title)+'</h2><small>'+(r.author?esc(r.author)+' · ':'')+'commencé le '+esc(fmtDate(r.started||TODAY,{day:"numeric",month:"long"}))+' · '+n+' note'+(n>1?"s":"")+'</small></div></div>'
   +'<div class="btnrow rc-two">'+goBtn("btn",rPath(r,n?"carnet":"carnet-ecrire"),"Mon carnet")+goBtn("btn sec",rPath(r,"fiche"),"Ma fiche · "+sheetDone(r)+"/5")+'</div>'
+  +goBtn("btn sec rc-word",vPath(r.child,"ajouter/"+r.id),"+ Un mot de ce livre")
   +'<button class="linkbtn rc-fin" type="button" data-rfinish="'+esc(r.id)+'">J’ai fini ce livre</button></section>';}
 function bookTabs(r,m){return '<div class="wtoggle bk-tabs noprint" role="group" aria-label="Carnet ou fiche">'+goBtn("",rPath(r,"carnet"),"Mon carnet",{rep:1,press:m==="carnet"})+goBtn("",rPath(r,"fiche"),"Ma fiche · "+sheetDone(r)+"/5",{rep:1,press:m==="fiche"})+'</div>';}
 function bookTop(c,r,sub,right){return '<div class="narrow book-page">'+banner(c,esc(sub),r.title,"",right||"");}
@@ -1357,18 +1360,104 @@ function renderCarnet(c,r){var d=carnetData(c,r),cur=(S.cPart||{})[r.id];
  return h+'</div>';}
 function fileSafe(s){return String(s||"").normalize("NFC").replace(/[^\p{L}\p{N} ._-]+/gu," ").replace(/\s+/g," ").trim().slice(0,80);}
 function carnetWord(c,r){var d=carnetData(c,r);
- var css='body{font-family:"Atkinson Hyperlegible",Calibri,Arial,sans-serif;font-size:11pt;color:#16252B}h1{font-family:Unbounded,"Arial Black",Arial,sans-serif;font-size:18pt;margin:0 0 4pt;color:#0D3B45}.k{font-size:9pt;text-transform:uppercase;letter-spacing:1pt;color:#0E5E6F;margin:0}.a{font-size:12pt;margin:0 0 2pt}.b{font-style:italic;margin:0 0 12pt}h2{font-family:Unbounded,"Arial Black",Arial,sans-serif;font-size:12pt;color:#0D3B45;border-bottom:1pt solid #DCE7E6;margin:14pt 0 6pt;padding-bottom:2pt}dt{font-weight:bold;margin-top:6pt}dd{margin:1pt 0 0 0}';
  var body='<p class="k">Carnet de lecture</p><h1>'+esc(d.title)+'</h1>'+(d.author?'<p class="a">'+esc(d.author)+'</p>':'')+'<p class="b">Fiche rédigée par '+esc(d.by)+'</p>'+d.parts.map(function(p){return '<h2>'+esc(p.h)+'</h2><dl>'+p.dl.map(function(e){return '<dt>'+esc(e[0])+'</dt><dd>'+esc(e[1]).replace(/\n/g,"<br>")+'</dd>';}).join("")+'</dl>';}).join("");
- var html='<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"><title>'+esc(d.title)+'</title><!--[if gte mso 9]><xml><w:WordDocument><w:View>Print</w:View><w:Zoom>100</w:Zoom></w:WordDocument></xml><![endif]--><style>@page{size:21cm 29.7cm;margin:2cm}'+css+'</style></head><body>'+body+'</body></html>';
- var name="Carnet - "+fileSafe(d.title)+" - "+fileSafe(d.by)+".doc";
- try{var blob=new Blob(["﻿",html],{type:"application/msword"});var a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove();},2000);flash("carnet","Fichier « "+name+" » téléchargé.");}
- catch(e){flash("carnet","Le téléchargement n’a pas marché sur cet appareil : utilise plutôt « Enregistrer en PDF ».",true);}}
+ wordDoc(d.title,body,"Carnet - "+fileSafe(d.title)+" - "+fileSafe(d.by)+".doc","carnet");}
+function wordDoc(title,body,name,msgKey){
+ var css='body{font-family:"Atkinson Hyperlegible",Calibri,Arial,sans-serif;font-size:11pt;color:#16252B}h1{font-family:Unbounded,"Arial Black",Arial,sans-serif;font-size:18pt;margin:0 0 4pt;color:#0D3B45}.k{font-size:9pt;text-transform:uppercase;letter-spacing:1pt;color:#0E5E6F;margin:0}.a{font-size:12pt;margin:0 0 2pt}.b{font-style:italic;margin:0 0 12pt}h2{font-family:Unbounded,"Arial Black",Arial,sans-serif;font-size:12pt;color:#0D3B45;border-bottom:1pt solid #DCE7E6;margin:14pt 0 6pt;padding-bottom:2pt}dt{font-weight:bold;margin-top:6pt}dd{margin:1pt 0 0 0}';
+ var html='<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"><title>'+esc(title)+'</title><!--[if gte mso 9]><xml><w:WordDocument><w:View>Print</w:View><w:Zoom>100</w:Zoom></w:WordDocument></xml><![endif]--><style>@page{size:21cm 29.7cm;margin:2cm}'+css+'</style></head><body>'+body+'</body></html>';
+ try{var blob=new Blob(["﻿",html],{type:"application/msword"});var a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove();},2000);flash(msgKey,"Fichier « "+name+" » téléchargé.");}
+ catch(e){flash(msgKey,"Le téléchargement n’a pas marché sur cet appareil : utilise plutôt « Enregistrer en PDF ».",true);}}
+/* ------------------------------------------------------------ carnet de vocabulaire (0.52.0) */
+var VSQL="Le carnet de vocabulaire attend une mise à jour de la base : la personne qui gère l’Académie doit lancer le bloc SQL « v0.52.0 ».";
+function vocabFor(cid){return (S.vocab||[]).filter(function(w){return w.child===cid;});}
+function vById(id){return (S.vocab||[]).filter(function(x){return String(x.id)===String(id);})[0]||null;}
+function vPath(cid,m){return "#"+cid+"/livres/vocabulaire"+(m?"/"+m:"");}
+function vKey(s){return String(s||"").replace(/[œŒ]/g,"oe").replace(/[æÆ]/g,"ae").normalize("NFD").replace(/[\u0300-\u036f]/g,"").trim();}
+function vLetter(w){var l=vKey(w.word).replace(/^[^A-Za-z0-9]+/,"").charAt(0).toUpperCase();return /[A-Z]/.test(l)?l:"#";}
+function vSorted(l){return l.slice().sort(function(a,b){var x=vLetter(a),y=vLetter(b);return x!==y?(x<y?-1:1):vKey(a.word).localeCompare(vKey(b.word),"fr",{sensitivity:"base"});});}
+function vSources(l){var o=[];l.forEach(function(w){if(w.source&&o.indexOf(w.source)<0)o.push(w.source);});return o.sort(function(a,b){return a.localeCompare(b,"fr");});}
+function vBooks(cid){var o=[];readingFor(cid).concat(booksFor(cid)).forEach(function(b){if(b.title&&o.indexOf(b.title)<0)o.push(b.title);});return o;}
+function vWhere(w){return [w.source||"",w.page?"p. "+w.page:""].filter(Boolean).join(", ");}
+function nMots(n){return n+" mot"+(n>1?"s":"");}
+function vocabCard(c){var l=vocabFor(c.id),todo=l.filter(function(w){return !w.definition;}).length;
+ var last=l.slice().sort(function(a,b){return String(a.created_at||"")<String(b.created_at||"")?1:-1;})[0];
+ return '<section class="card vocab-card"><div class="rc-head">'+picto("Parchemin",44)+'<div><h2>Mon vocabulaire</h2><small>'+(l.length?nMots(l.length)+' · dernier : « '+esc(last.word)+' »'+(todo?' · '+todo+' à compléter':''):'Les mots que tu découvres, avec leur définition.')+'</small></div></div><div class="btnrow'+(l.length?' rc-two':'')+'">'+goBtn("btn",vPath(c.id,"ajouter"),"Ajouter un mot")+(l.length?goBtn("btn sec",vPath(c.id),"Voir mes mots"):'')+'</div></section>';}
+/* les mots montrés (et imprimés) : tout, ceux sans définition, ou ceux d’un livre */
+function vShown(cid){var all=vocabFor(cid),f=(S.vFilt||{})[cid]||"";
+ var l=f==="todo"?all.filter(function(w){return !w.definition;}):f.indexOf("s:")===0?all.filter(function(w){return w.source===f.slice(2);}):all;
+ if(!l.length&&f){f="";l=all;}
+ return {f:f,list:vSorted(l),all:all};}
+function vocabData(c){var v=vShown(c.id),groups=[];v.list.forEach(function(w){var L=vLetter(w),g=groups[groups.length-1];if(!g||g.l!==L)groups.push(g={l:L,w:[]});g.w.push(w);});
+ return {by:c.name,title:v.f.indexOf("s:")===0?v.f.slice(2):v.f==="todo"?"Mots à compléter":"Mes mots",book:v.f.indexOf("s:")===0,groups:groups,v:v};}
+function renderVocab(c,m){
+ if(m==="ajouter"||(m&&vById(m)&&vById(m).child===c.id))return renderWordForm(c,m);
+ var d=vocabData(c),v=d.v,todo=v.all.filter(function(w){return !w.definition;}).length,src=vSources(v.all);
+ var h='<div class="narrow book-page">'+banner(c,"Mon vocabulaire",nMots(v.all.length),"","");
+ h+='<div class="bilan-bar noprint">'+goBtn("btn sec mini","#"+c.id+"/livres","← Ma bibliothèque",{back:1})+'</div>';
+ h+=msgHtml("vocab")+(S.vocabMissing&&!DEMO?'<p class="msg err">'+VSQL+'</p>':'');
+ if(!v.all.length)return h+'<section class="card"><p class="none">Aucun mot pour l’instant. Note le prochain mot que tu ne connais pas, même sans sa définition.</p></section><div class="btnrow">'+goBtn("btn",vPath(c.id,"ajouter"),"Ajouter un mot")+'</div></div>';
+ h+='<div class="cparts noprint vfilters" role="group" aria-label="Les mots à montrer"><button type="button" class="chip" data-vfilt="'+esc(c.id)+'|" aria-pressed="'+(!v.f)+'">Tous les mots ('+v.all.length+')</button>'+(todo?'<button type="button" class="chip" data-vfilt="'+esc(c.id)+'|todo" aria-pressed="'+(v.f==="todo")+'">À compléter ('+todo+')</button>':'')+'</div>';
+ if(src.length)h+='<div class="f noprint vbook"><label for="v-book">Les mots d’un seul livre<select id="v-book" data-vsrc="'+esc(c.id)+'"><option value="">Tous les livres</option>'+src.map(function(s){return '<option value="'+esc(s)+'"'+(v.f==="s:"+s?" selected":"")+'>'+esc(s)+'</option>';}).join("")+'</select></label></div>';
+ h+='<section class="card carnet-view vocab-list"><header class="cv-head"><span class="kicker">Carnet de vocabulaire</span><h2>'+esc(d.title)+'</h2><p class="cv-by">Carnet de '+esc(d.by)+'</p></header>'
+  +d.groups.map(function(g){return '<div class="v-group"><h3>'+g.l+'</h3>'+g.w.map(function(w){var wh=d.book?(w.page?"p. "+w.page:""):vWhere(w);
+    return '<div class="v-word"><div class="v-top"><b>'+esc(w.word)+'</b>'+goBtn("linkbtn v-edit noprint",vPath(c.id,w.id),w.definition?"Modifier":"Compléter",{lab:(w.definition?"Modifier « ":"Compléter « ")+w.word+" »"})+'</div>'+(w.definition?'<p class="v-def">'+esc(w.definition)+'</p>':'<p class="v-todo">Définition à compléter</p>')+(w.sentence?'<p class="v-ex">« '+esc(w.sentence)+' »</p>':'')+(wh?'<p class="v-src">'+esc(wh)+'</p>':'')+'</div>';}).join("")+'</div>';}).join("")+'</section>';
+ h+='<div class="btnrow noprint">'+goBtn("btn",vPath(c.id,"ajouter"),"Ajouter un mot")+'</div>';
+ h+='<section class="card side-card noprint vocab-out"><h2>Imprimer ou enregistrer</h2><div class="btnrow"><button class="btn sec" type="button" data-act="print-carnet">Imprimer</button><button class="btn sec" type="button" data-act="print-carnet">Enregistrer en PDF</button><button class="btn sec" type="button" data-vword="'+esc(c.id)+'">Enregistrer en Word</button></div><p class="det">'+(v.f?'Seuls les mots affichés sont imprimés.':'Tout le carnet est imprimé, par ordre alphabétique.')+' PDF : dans la fenêtre d’impression, choisis « Enregistrer au format PDF ».</p></section>';
+ return h+'</div>';}
+function renderWordForm(c,m){var w=m==="ajouter"?null:vById(m),from=!w&&rRoute()&&rById((location.hash.split("/")[4])||"");
+ var cur=w?(w.source||""):from?from.title:((S.vLast||{})[c.id]||""),books=vBooks(c.id),other=!!cur&&books.indexOf(cur)<0;
+ var h='<div class="narrow book-page">'+banner(c,"Mon vocabulaire",w?"Compléter ou modifier":"Un nouveau mot","","");
+ h+='<div class="bilan-bar noprint">'+goBtn("btn sec mini",w?vPath(c.id):"#"+c.id+"/livres",w?"← Mes mots":"← Ma bibliothèque",{back:1})+(!w&&vocabFor(c.id).length?goBtn("btn sec mini",vPath(c.id),"Voir mes mots"):'')+'</div>';
+ h+='<form class="card f vocabf" id="vocabf" data-child="'+esc(c.id)+'" data-word="'+(w?esc(w.id):'')+'">'+msgHtml("vocab")
+  +'<label for="v-word">Mot ou expression<input id="v-word" type="text" required maxlength="120" autocomplete="off" value="'+esc(w?w.word:"")+'"></label>'
+  +'<label for="v-def">Définition (tu peux la compléter plus tard)<textarea id="v-def" maxlength="600">'+esc(w&&w.definition||"")+'</textarea></label>'
+  +'<label for="v-src">Où je l’ai lu<select id="v-src"><option value="">Je ne le note pas</option>'+books.map(function(b){return '<option value="'+esc(b)+'"'+(b===cur?" selected":"")+'>'+esc(b)+'</option>';}).join("")+'<option value="*"'+(other?" selected":"")+'>Ailleurs (j’écris où)</option></select></label>'
+  +'<label for="v-other" id="v-otherl"'+(other?'':' hidden')+'>Écris où<input id="v-other" type="text" maxlength="200" placeholder="ex. à la radio, un article" value="'+esc(other?cur:"")+'"></label>'
+  +'<label for="v-page">Page (facultatif)<input id="v-page" type="text" maxlength="20" inputmode="numeric" value="'+esc(w&&w.page||"")+'"></label>'
+  +'<label for="v-phrase">Ma phrase (facultatif)<textarea id="v-phrase" maxlength="600" placeholder="Invente une phrase avec ce mot">'+esc(w&&w.sentence||"")+'</textarea></label>'
+  +(S.vocabMissing&&!DEMO?'<p class="msg err">'+VSQL+'</p>':'')
+  +'<div class="btnrow"><button class="btn" type="submit"'+(S.vBusy?" disabled":"")+'>'+(w?"Enregistrer":"Ajouter à mon carnet")+'</button></div></form>';
+ if(w)h+='<div class="book-foot noprint"><button class="linkbtn del" type="button" data-vdel="'+esc(w.id)+'">Retirer ce mot</button></div>';
+ return h+'</div>';}
+function vSave(f){if(S.vBusy)return;var cid=f.getAttribute("data-child"),id=f.getAttribute("data-word"),sel=val("v-src");
+ var row={word:val("v-word").trim(),definition:val("v-def").trim()||null,source:(sel==="*"?val("v-other").trim():sel)||null,page:val("v-page").trim()||null,sentence:val("v-phrase").trim()||null};
+ if(!row.word){flash("vocab","Écris d’abord le mot.",true);return;}
+ var k="vocabf:"+cid+":"+id;
+ var done=function(x){S.vBusy=false;brDel(k);S.vLast=S.vLast||{};S.vLast[cid]=row.source||"";
+  if(id){S.vocab=S.vocab.map(function(y){return String(y.id)===id?x:y;});S.msg.vocab={t:"« "+x.word+" » est enregistré."};rBack(vPath(cid));}
+  else{S.vocab.push(x);S.msg.vocab={t:"« "+x.word+" » est dans ton carnet."+(x.definition?"":" Tu pourras ajouter sa définition plus tard.")};
+   var el=document.getElementById("v-word");if(el)el.blur();rRoute()&&location.hash.split("/")[4]?rGo(vPath(cid,"ajouter"),true):render();window.scrollTo(0,0);}
+  setTimeout(function(){delete S.msg.vocab;softRender();},6000);};
+ if(DEMO){var o=id?vById(id):{id:"v"+Date.now(),child:cid,created_at:new Date().toISOString()};var x={};for(var q in o)x[q]=o[q];for(q in row)x[q]=row[q];done(x);return;}
+ if(S.offline||!navigator.onLine){flash("vocab","Pas de réseau : ton texte est gardé sur cet appareil. Réessaie quand le réseau sera revenu.",true);return;}
+ var fail=function(msg){S.vBusy=false;flash("vocab",S.vocabMissing?VSQL:"Pas enregistré : "+(netErr(msg)?"pas de réseau, réessaie dans un moment.":msg),true);};
+ S.vBusy=true;row.updated_at=new Date().toISOString();
+ var req=id?sb.from("vocab").update(row).eq("id",id).select():sb.from("vocab").insert(Object.assign({child:cid},row)).select();
+ req.then(function(res){if(res.error||!res.data||!res.data[0])fail(res.error?res.error.message:"ce mot a été retiré sur un autre appareil.");else done(res.data[0]);},function(e){fail(e.message);});}
+function vocabWord(c){var d=vocabData(c);
+ var body='<p class="k">Carnet de vocabulaire</p><h1>'+esc(d.title)+'</h1><p class="b">Carnet de '+esc(d.by)+'</p>'+d.groups.map(function(g){return '<h2>'+g.l+'</h2><dl>'+g.w.map(function(w){var wh=d.book?(w.page?"p. "+w.page:""):vWhere(w);
+   return '<dt>'+esc(w.word)+'</dt><dd>'+(w.definition?esc(w.definition).replace(/\n/g,"<br>"):'<i>Définition à compléter</i>')+(w.sentence?'<br><i>« '+esc(w.sentence)+' »</i>':'')+(wh?'<br>'+esc(wh):'')+'</dd>';}).join("")+'</dl>';}).join("");
+ wordDoc("Vocabulaire",body,"Vocabulaire - "+(d.book?fileSafe(d.title)+" - ":"")+fileSafe(d.by)+".doc","vocab");}
+function bindVocab(){
+ var f=document.getElementById("vocabf");if(f){f.addEventListener("submit",function(e){e.preventDefault();vSave(f);});
+  var s=document.getElementById("v-src"),o=document.getElementById("v-otherl"),maj=function(){o.hidden=s.value!=="*";};s.addEventListener("change",maj);maj();}
+ var b=document.getElementById("v-book");if(b)b.addEventListener("change",function(){var cid=b.getAttribute("data-vsrc");S.vFilt=S.vFilt||{};S.vFilt[cid]=b.value?"s:"+b.value:"";render();var n=document.getElementById("v-book");if(n)n.focus({preventScroll:true});});}
+function vocabClick(t){
+ if(t.hasAttribute("data-vfilt")){var p=t.getAttribute("data-vfilt"),i=p.indexOf("|");S.vFilt=S.vFilt||{};S.vFilt[p.slice(0,i)]=p.slice(i+1);render();var cb=document.querySelector('[data-vfilt][aria-pressed="true"]');if(cb)cb.focus({preventScroll:true});return true;}
+ if(t.hasAttribute("data-vword")){var c=child(t.getAttribute("data-vword"));if(c)vocabWord(c);return true;}
+ if(t.hasAttribute("data-vdel")){var w=vById(t.getAttribute("data-vdel"));if(!w)return true;
+  askDel({t:"Retirer ce mot ?",w:w.word,x:"Il sera effacé de ton carnet de vocabulaire.",yes:"Oui, retirer"},t,function(){
+   var aft=function(){brDel("vocabf:"+w.child+":"+w.id);S.vocab=S.vocab.filter(function(x){return x!==w;});rBack(vPath(w.child));};
+   if(DEMO)aft();else delRow("vocab",w.id,aft);});return true;}
+ return false;}
 function readingParents(c){var rs=readingFor(c.id);if(!rs.length)return "";
  return '<ul class="books rp">'+rs.map(function(r){return '<li><span><b>'+esc(r.title)+'</b><small>'+(r.status==="fini"?"fini · fiche "+sheetDone(r)+"/5 parties":"en cours · "+rCount(r)+" note"+(rCount(r)>1?"s":"")+" dans le carnet")+'</small></span></li>';}).join("")+'</ul>';}
 function bindReading(){
+ bindVocab();
  var rs=document.getElementById("rstartf");if(rs)rs.addEventListener("submit",function(e){e.preventDefault();var pg=parseInt(val("rs-pages"),10);
   rCreate({child:rs.getAttribute("data-child"),title:val("rs-title"),author:val("rs-author"),pages:pg>0?pg:null});});}
 function readingClick(t){
+ if(vocabClick(t))return true;
  if(t.hasAttribute("data-rgo")){rGo(t.getAttribute("data-rgo"),t.hasAttribute("data-rrep"));return true;}
  if(t.hasAttribute("data-rback")){rBack(t.getAttribute("data-rback"));return true;}
  if(t.hasAttribute("data-rjump")){var sj=document.getElementById(t.getAttribute("data-rjump"));if(sj)sj.scrollIntoView({block:"start",behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"});return true;}
@@ -1415,12 +1504,14 @@ function brDel(k){var b=brAll();if(b[k]){delete b[k];brSave();}}
 function brKey(f){if(!f||!f.getAttribute)return null;var x;
  if((x=f.getAttribute("data-xform")))return "x:"+x;if((x=f.getAttribute("data-ideaform")))return "i:"+x;if((x=f.getAttribute("data-misform")))return "m:"+x;
  switch(f.id){case "addhw":case "idea":case "bulk":return f.id;case "stampf":return "stampf:"+(S.editStamp||"");case "senseif":return "senseif:"+(S.editSensei||"");case "teamf":return "teamf:"+(S.editTeam||"");
+  case "vocabf":return "vocabf:"+f.getAttribute("data-child")+":"+f.getAttribute("data-word");
   case "notef":return "notef:"+(S.editNote||"");case "tipf":return "tipf:"+(S.editTip||(S.tipDraft?"r":""));case "bookf":case "rstartf":case "kidideaf":case "misf":case "misl":return f.id+":"+(f.getAttribute("data-child")||"");}return null;}
 function brField(el){if(!el.tagName||!/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)||/^(password|file|submit|button)$/.test(el.type)||/bulk-(keep|kind)/.test(el.className))return null;
  if(el.type==="radio")return "r:"+el.name;if(el.type==="checkbox")return "c:"+(el.id||el.className+"|"+el.value);return el.id||el.name||null;}
 function brInput(el){var f=el.closest("form"),k=brKey(f),n=k&&brField(el);if(!n)return;var b=brAll(),d=b[k]||(b[k]={v:{}});d.at=Date.now();d.v[n]=el.type==="checkbox"?el.checked:el.value;brSave();}
 function brRestore(){var b=brAll();if(!Object.keys(b).length)return;[].forEach.call(root.querySelectorAll("form"),function(f){var k=brKey(f),d=k&&b[k];if(!d)return;var txt=false;
  [].forEach.call(f.elements,function(el){var n=brField(el);if(!n||!(n in d.v))return;var v=d.v[n];if(el.type==="radio")el.checked=el.value===v;else if(el.type==="checkbox")el.checked=!!v;else{el.value=v;if(el.tagName!=="SELECT"&&el.type!=="date"&&String(v).trim())txt=true;}});
+ if(f.id==="vocabf"){var vs=document.getElementById("v-src");if(vs)vs.dispatchEvent(new Event("change"));}
  if(f.id==="tipf"){var tc=document.getElementById("t-child");if(tc)tc.dispatchEvent(new Event("change"));}
  if(f.id==="bulk"&&"bulk-text" in d.v)S.bulk.text=d.v["bulk-text"];
  if(txt){var p=document.createElement("p");p.className="det brk";p.innerHTML='Brouillon gardé sur cet appareil. <button type="button" class="linkbtn" data-brdel="'+esc(k)+'">Effacer le brouillon</button>';f.appendChild(p);}});}
@@ -1431,7 +1522,7 @@ var TOURS={
  jour:[[".kid-hero","Ta carte d’élève","La date, ton grade et ce qui te reste à faire. Une semaine tenue (80 % des missions faites) te rapproche du grade suivant."],[".dstrip","Les 7 jours","C’est ici qu’on change de jour. ✓ : journée bouclée. Point : aujourd’hui. Rond : un jour passé pas terminé."],[".wstep","Changer de semaine","Les flèches ‹ › passent à la semaine d’avant ou d’après."],[".pathcard","Le chemin du jour","Toutes les missions de la journée, dans l’ordre. Coche le rond quand c’est fait ; « Annuler » reste affiché quelques secondes si tu t’es trompé."],[".step-go","Commencer","La mission à faire maintenant s’ouvre en grand, avec un conseil adapté."],[".point-btn","Je fais le point","Tu coches après coup ? Coche tout d’un coup, puis « Valider »."],[".pourtoi","Pour toi","Épreuve, devoirs à rendre demain, message, objectif et conseil : touche pour déplier."],[".secnav","Tes sections","Ta semaine et tes horaires, l’équipe, ta bibliothèque et ton parcours."],[".pmenu","Changer de profil","Ce bouton ouvre le menu : autres profils, Conseils, Parents."]],
  semaine:[[".wtoggle","Vue d’ensemble ou emploi du temps","La semaine en résumé, ou tes cours, ton soutien et ton sport heure par heure. Toucher « Semaine » ramène toujours au résumé."],[".wstep","Choisir la semaine","Les flèches ‹ › passent à la semaine d’avant ou d’après."],[".glance","En un coup d’œil","Les journées bouclées et le nombre de missions faites. Pour voir un jour en détail, va dans « Aujourd’hui »."],[".ep-list","Tes épreuves","Les évaluations à venir, avec le nombre de jours qu’il reste pour les préparer."],[".mis-card","Ajouter à mon planning","Propose un devoir ou une révision, ou colle toute une liste. Un parent valide, puis la mission arrive dans ton planning."],[".ideas-card","Idées pour toi","Des idées de loisir, et tes propres propositions à tes parents."]],
  equipe:[[".team-now","Le défi de l’équipe","Une mission commune à tous les élèves. Coche « J’ai fait ma part » quand c’est fait."],[".team-gauge","La jauge de l’équipe","Elle se remplit quand chacun a fait sa part. Défi réussi : sceau 絆 pour toute l’équipe."]],
- livres:[[".rsave","Tout se garde tout seul","Pas de bouton « Enregistrer » : ce que tu écris est gardé au fur et à mesure. Tu peux sortir quand tu veux."],[".rnums","Une partie à la fois","Touche un numéro pour aller à cette partie. ✓ : partie remplie."],[".read-card","Ton livre en cours","« Mon carnet » pour noter les personnages, les lieux et les chapitres. « Ma fiche » se remplit en partie toute seule avec ton carnet."],[".bk-tabs","Carnet ou fiche","Passe de ton carnet à ta fiche de lecture d’un toucher."],[".cparts","Les parties du carnet","Va directement aux personnages, aux lieux, aux chapitres ou aux passages clés."],[".carnet-out","Imprimer","Ton carnet entier, rangé dans l’ordre des chapitres : sur papier, en PDF ou en Word."],[".lus","Tes livres lus","Touche un livre pour retrouver son carnet et sa fiche. Chaque livre fini compte pour tes badges."],["[data-rstart]","Commencer un livre","Un nouveau livre ? Ouvre son carnet de lecture."]],
+ livres:[[".rsave","Tout se garde tout seul","Pas de bouton « Enregistrer » : ce que tu écris est gardé au fur et à mesure. Tu peux sortir quand tu veux."],[".rnums","Une partie à la fois","Touche un numéro pour aller à cette partie. ✓ : partie remplie."],[".read-card","Ton livre en cours","« Mon carnet » pour noter les personnages, les lieux et les chapitres. « Ma fiche » se remplit en partie toute seule avec ton carnet."],[".bk-tabs","Carnet ou fiche","Passe de ton carnet à ta fiche de lecture d’un toucher."],[".cparts","Les parties du carnet","Va directement aux personnages, aux lieux, aux chapitres ou aux passages clés."],[".vocab-card","Ton vocabulaire","Note les mots que tu découvres. La définition peut attendre : tu reviendras la compléter."],[".vocab-list","Tes mots, de A à Z","Touche « Modifier » ou « Compléter » à côté d’un mot."],[".vocab-out","Imprimer tes mots","Tous, ou ceux d’un seul livre : sur papier, en PDF ou en Word."],[".carnet-out","Imprimer","Ton carnet entier, rangé dans l’ordre des chapitres : sur papier, en PDF ou en Word."],[".lus","Tes livres lus","Touche un livre pour retrouver son carnet et sa fiche. Chaque livre fini compte pour tes badges."],["[data-rstart]","Commencer un livre","Un nouveau livre ? Ouvre son carnet de lecture."]],
  parcours:[[".dossier-hero","Ta carte d’élève","Ton grade, et le nombre de semaines tenues pour atteindre le suivant."],[".col-btn","Ta couleur","Choisis parmi 19 couleurs. Toute la page change, et tu peux recommencer quand tu veux."],[".wkcard","Ta semaine","Les missions faites, en nombre et en pourcentage. À 80 %, la semaine est tenue. Touche la carte pour voir le calcul."],[".grow","Les six grades","De Recrue à Maître. Touche un grade pour savoir ce qu’il demande. Tu ne perds jamais un grade."],[".goals","Ton objectif","Donné par tes professeurs ou tes parents. Coche-le quand tu l’as tenu cette semaine."],[".pc-line","Le reste, à ouvrir","Messages de ton mentor, retours de tes professeurs, sceaux, promotions : touche une ligne pour la lire. « Nouveau » signale ce que tu n’as pas encore ouvert."]],
  conseils:[[".tip-day","Le conseil du jour","Un seul conseil à lire. Il change chaque jour : pour les devoirs en semaine, les révisions le samedi, l’organisation le dimanche."],[".tips-th","Tu cherches un conseil précis ?","Touche ce que tu es en train de faire. Dans la liste, touche un titre pour lire le conseil."],[".tips-one","Les conseils","Touche un titre pour lire le conseil ; il se referme quand tu en ouvres un autre."]],
  parents:[[".weekbar","La semaine","Les flèches ‹ › passent à la semaine d’avant ou d’après. Dessous : la part des missions faites et les épreuves à 7 jours."],[".alerts-card:not(.syncbox)","À vérifier","Ce que le planning n’a pas pu placer ou trouve anormal : à régler avec l’enfant, ou à signaler au professeur. Les enfants ne voient pas ces alertes. Touchez une ligne pour lire le détail, puis « Traitée » : elle passe dans l’historique et ne revient que si son contenu change. « Synchro trop ancienne » s’affiche tout en haut et disparaît seule à la synchro suivante."],[".kidcards","Les enfants aujourd’hui","Ce qui reste à faire et la prochaine épreuve. Touchez une carte pour ouvrir sa journée."],[".ptabs","Quatre onglets","L’espace Parents est rangé en quatre onglets : Semaine, Enfants, Retours et conseils, Actions. Un chiffre signale ce qui attend votre réponse."],[".bilan-cta","Le bilan de la semaine","Le dimanche, faites le point en famille. Le week-end, il remonte juste sous les enfants."],[".ovcard","Avancement de la semaine","Le pourcentage de missions faites, jour par jour et pour chaque enfant."],[".hardcard","Points difficiles","Les missions que les enfants ont notées difficiles, avec un conseil pour vous. Touchez pour déplier."],[".methcard","Méthodes de travail","Comment les enfants ont révisé. Une méthode trop passive est signalée."],["#tour-btn","Revoir la visite","Le bouton Aide (l’ampoule) relance la visite de chaque écran."]],
@@ -1684,10 +1775,12 @@ function renderWeek(c,plan){
  return h+'</div>';
 }
 function renderLibrary(c){
- var rt=rRoute(),br=rt&&readingFor(c.id).filter(function(x){return String(x.id)===rt.id;})[0];if(br)return renderBook(c,br,rt.m);
+ var rt=rRoute();if(rt&&rt.id==="vocabulaire")return renderVocab(c,(location.hash.split("/")[3])||"");
+ var br=rt&&readingFor(c.id).filter(function(x){return String(x.id)===rt.id;})[0];if(br)return renderBook(c,br,rt.m);
  var bk=booksFor(c.id);
  var h='<div class="narrow">'+banner(c,"Bibliothèque de l’Académie","Ma bibliothèque","",'<div class="hero-num"><b>'+bk.length+'</b><small>livre'+(bk.length>1?"s":"")+'</small></div><div class="hero-num"><b>'+fmtN(pagesOf(bk))+'</b><small>pages</small></div>');
  var cours=readingFor(c.id).filter(function(r){return r.status!=="fini";});cours.forEach(function(r){h+=readingCard(c,r);});
+ h+=vocabCard(c);
  h+='<section class="card side-card lus"><h2>Mes livres lus'+(bk.length?' <small class="cnt">('+bk.length+')</small>':'')+'</h2>'+(bk.length?firstN(bk,3,"lus-"+c.id,function(b){
   var rr=readingFor(c.id).filter(function(x){return String(x.book_id)===String(b.id);})[0];
   return openLine("b"+b.id,'<b>'+esc(b.title)+'</b><small>'+(b.finished?'lu le '+esc(fmtDate(b.finished,{day:"numeric",month:"short",year:"numeric"})):'')+'</small>',
@@ -1868,9 +1961,9 @@ function renderParents(noFam){
   var pendI=S.ideas.filter(function(x){return x.status==="proposee"&&!isMis(x)&&!isArch(x.child);});
   h+='<section class="card"><div class="ftitle">'+picto("Loisir",36)+'<h2>Idées proposées</h2></div>'+(pendI.length?'<div class="pend-ideas"><p class="ki-title">À valider ('+pendI.length+')</p>'+pendI.map(function(x){var c=child(x.proposed_by||x.child);var k=(IDEA_KINDS.filter(function(z){return z[0]===x.kind;})[0]||["","Idée"])[1];
    return '<div class="pi-row"><span><b>'+esc(x.title)+'</b><small>Proposée par '+esc(c?c.name:"un enfant")+' · '+esc(k)+(x.detail?' · '+esc(x.detail):'')+(x.date?' · souhaitée le '+esc(fmtDate(x.date)):'')+'</small></span>'+(String(S.ideaEdit)===String(x.id)?ideaCpForm(x,c):'<div class="pi-act"><label class="pi-date">Date<input type="date" data-idate="'+esc(x.id)+'" value="'+esc(x.date||"")+'"></label><button class="btn mini coral" data-ideaok="'+esc(x.id)+'">Accepter</button><button class="btn sec mini" data-ideaedit="'+esc(x.id)+'">Modifier</button><button class="btn sec mini" data-ideano="'+esc(x.id)+'">Refuser</button></div>')+'</div>';}).join("")+'</div>':'')+(S.ideas.filter(ideaVue).length?firstN(S.ideas.filter(ideaVue),3,"ido",function(x){var c=child(x.child);return openLine("i"+x.id,'<b>'+esc(c?c.name:"Tous")+'</b> · '+esc(x.title),'<p>'+esc(x.title)+(x.detail?' : '+esc(x.detail):'')+'</p><small>'+(x.date?esc(fmtDate(x.date,{weekday:"long",day:"numeric",month:"long"})):'Sans date')+(S.done["idea|"+x.id]?' · fait':'')+(x.original?' · <em class="xtag cp">contre-proposition</em>':'')+'</small>',"",'<button class="linkbtn del" data-delidea="'+esc(x.id)+'">Supprimer cette idée</button>');}):'<p class="none">Aucune idée pour le moment.</p>')+'</section>';
-  h+='<section class="card"><div class="ftitle">'+picto("Lecture",44)+'<h2>Bibliothèque des enfants</h2></div>'+children().map(function(c){var bk=booksFor(c.id);var sum='<b>'+esc(c.name)+'</b><small>'+bk.length+' livre'+(bk.length>1?"s":"")+' · '+fmtN(pagesOf(bk))+' pages</small>';
+  h+='<section class="card"><div class="ftitle">'+picto("Lecture",44)+'<h2>Bibliothèque des enfants</h2></div>'+children().map(function(c){var bk=booksFor(c.id),nv=vocabFor(c.id).length;var sum='<b>'+esc(c.name)+'</b><small>'+bk.length+' livre'+(bk.length>1?"s":"")+' · '+fmtN(pagesOf(bk))+' pages'+(nv?' · '+nMots(nv)+' de vocabulaire':'')+'</small>';
    var rp=readingParents(c);
-   if(!bk.length&&!rp)return '<div class="xl"><span>'+sum+'</span></div>';
+   if(!bk.length&&!rp&&!nv)return '<div class="xl"><span>'+sum+'</span></div>';
    return '<details class="libkid"><summary><span>'+sum+(readingFor(c.id).filter(function(r){return r.status!=="fini";}).length?'<small>· lecture en cours</small>':'')+'</span><span class="lk-more">Voir les livres</span></summary>'+rp+'<ul class="books">'+bk.map(function(b){return '<li><span><b>'+esc(b.title)+'</b>'+(b.author?' · '+esc(b.author):'')+'<small>'+(b.pages?fmtN(+b.pages)+' pages · ':'')+(b.finished?'fini le '+esc(fmtDate(b.finished,{day:"numeric",month:"long"})):'')+'</small></span></li>';}).join("")+'</ul><a class="linkbtn" href="#'+esc(c.id)+'/livres">Ouvrir la bibliothèque de '+esc(c.name)+'</a></details>';}).join("")+'</section>';
   h+=renderExtrasParents();
   h+=renderSealsParents();
@@ -2043,7 +2136,7 @@ function backupHtml(){
  return '<section class="card"><h2>'+(S.lastBk?"Dernière sauvegarde : "+esc(longDate(S.lastBk)):"Aucune sauvegarde notée pour l’instant")+'</h2><p>Un seul fichier avec toutes les données de l’Académie. Conseillé une fois par trimestre. À garder sur un ordinateur ou un espace privé, <b>jamais sur GitHub</b>.</p><form class="f" id="backupf">'+bkUser()+bkPw("bk-pw","Mot de passe du fichier","new-password",BK_MIN+" caractères au moins. Trois ou quatre mots au hasard, c’est solide et facile à retenir.")+bkPw("bk-pw2","Le même, encore une fois","new-password")
   +'<p class="bk-warn"><b>Notez-le tout de suite</b>, par exemple dans votre gestionnaire de mots de passe. Sans lui, personne ne pourra ouvrir ce fichier.</p><button class="btn" type="submit" id="bk-go">Télécharger une sauvegarde</button></form>'+msgHtml("backup")+'</section>'
   +'<details class="pline" data-more="bk-imp"'+(S.imp||S.msg.import||(S.open&&S.open["bk-imp"])?" open":"")+'><summary><span class="al-t">Remettre une sauvegarde</span><span class="chev" aria-hidden="true">›</span></summary><div class="pl-body f">'+importHtml()+'</div></details>';}
-var IMP_N=[["extras","mission ajoutée","missions ajoutées"],["books","livre","livres"],["reading","carnet de lecture","carnets de lecture"],["stamps","sceau","sceaux"],["sensei_messages","message du mentor","messages du mentor"],["teacher_notes","retour de professeur","retours de professeurs"],["tips","conseil","conseils"],["ideas","idée","idées"],["challenges","défi","défis"],["cancellations","cours annulé","cours annulés"]];
+var IMP_N=[["extras","mission ajoutée","missions ajoutées"],["books","livre","livres"],["reading","carnet de lecture","carnets de lecture"],["vocab","mot de vocabulaire","mots de vocabulaire"],["stamps","sceau","sceaux"],["sensei_messages","message du mentor","messages du mentor"],["teacher_notes","retour de professeur","retours de professeurs"],["tips","conseil","conseils"],["ideas","idée","idées"],["challenges","défi","défis"],["cancellations","cours annulé","cours annulés"]];
 function impSum(d){var tb=d.tables||{},out=[],add=function(n,a,b){if(n)out.push(fmtN(n)+" "+(n>1?b:a));};
  add((d.plans||[]).length,"semaine","semaines");add(tb.checks&&tb.checks.length?tb.checks.length:Object.keys(d.checks||{}).length,"coche","coches");
  IMP_N.forEach(function(x){add((tb[x[0]]||[]).length,x[1],x[2]);});if(d.settings&&d.settings.famille)out.push("les réglages de la famille");return out;}
@@ -2078,7 +2171,7 @@ function dataHtml(){var l=function(t,x){return '<li><b>'+t+'</b><span>'+x+'</spa
   +'<section class="card"><h2>Combien de temps elles sont gardées</h2><ul class="keep">'
   +l("Plannings, devoirs, coches, cours annulés","L’année scolaire en cours et celle d’avant. Le reste est effacé chaque année, en août.")
   +l("Retours de professeurs","Toute la scolarité. Vous pouvez en effacer un à tout moment.")
-  +l("Livres, sceaux, messages, défis, pliages","Jusqu’à votre départ : ce sont des souvenirs.")
+  +l("Livres, vocabulaire, sceaux, messages, défis, pliages","Jusqu’à votre départ : ce sont des souvenirs.")
   +l("Journal de la synchro","Trois mois.")
   +l("Après votre départ","Tout est effacé, au plus tard trois mois après.")+'</ul></section>'+legalCard()
   +moreBox("erase","pline","Effacer notre famille",'<div class="pl-body f"><p>Pour quitter l’Académie : vos données et vos comptes de connexion sont effacés tout de suite, <b>sans retour possible</b>. Vos autres appareils se vident à leur prochaine ouverture avec internet.</p><p>Les fichiers que vous avez téléchargés restent chez vous.</p>'
@@ -2100,6 +2193,7 @@ function dataPage(d,id){
   ["teacher_notes","Retours de professeurs",[E,["date","Date",jour],["subject","Matière"],["teacher","Professeur"],["original","Message d’origine"],["kid_strengths","Points forts"],["kid_expect","Ce qui est attendu"],["kid_next","Prochaine étape"],["goal","Objectif"],["shared","Montré à l’enfant",on]]],
   ["books","Livres lus",[E,["title","Titre"],["author","Auteur"],["pages","Pages"],["finished","Fini le",jour]]],
   ["reading","Carnets de lecture",[E,["title","Titre"],["author","Auteur"],["started","Commencé le",jour],["notes","Carnet",js],["sheet","Fiche",js]]],
+  ["vocab","Vocabulaire",[E,["word","Mot"],["definition","Définition"],["source","Où je l’ai lu"],["page","Page"],["sentence","Ma phrase"]]],
   ["stamps","Sceaux",[E,["title","Titre"],["note","Raison"],["message","Message"],["date","Date",jour]]],
   ["sensei_messages","Messages du mentor",[E,["text","Message"],["created_at","Date",jour]]],
   ["challenges","Défis d’équipe",[["title","Titre"],["detail","Détail"],["due","Échéance",jour],["reward","Récompense"]]],
@@ -2773,7 +2867,7 @@ root.addEventListener("click",function(e){
  var sc=e.target.closest&&e.target.closest("a.sec");if(sc&&!sc.hasAttribute("data-ori")&&!e.ctrlKey&&!e.metaKey){var sh=sc.getAttribute("href");
   if(sh==="#"+curView()){S.day=defaultDay();saveDay(S.day);}else if(/\/semaine$/.test(sh))S.wk=defaultDay();
   if(sh===location.hash){e.preventDefault();S.ask=null;hideUndo();S.mis=null;S.ideaOpen=false;render();window.scrollTo(0,0);var sa=document.querySelector('a.sec[href="'+sh+'"]');if(sa)sa.focus({preventScroll:true});}return;}
- var t=e.target.closest("[data-legal],[data-legtab],[data-legback],[data-today],[data-col],[data-mycol],[data-okx],[data-okagain],[data-mistab],[data-misok],[data-misall],[data-misedit],[data-misno],[data-misdel],[data-ori],[data-kd],[data-mtab],[data-brdel],[data-rgo],[data-rback],[data-rjump],[data-cpart],[data-radd],[data-carnetword],[data-rstart],[data-rdel],[data-rdrop],[data-rfinish],[data-tipgo],[data-tipret],[data-grade],[data-th],[data-zone],[data-sundo],[data-imp],[data-edittip],[data-deltip],[data-note2tip],[data-mopen],[data-mtog],[data-mmin],[data-msave],[data-mskip],[data-ideaok],[data-ideano],[data-ideaedit],[data-ideaeditno],[data-alertok],[data-alertundo],[data-editnote],[data-delnote],[data-editstamp],[data-delstamp],[data-wmode],[data-boost],[data-unboost],[data-editteam],[data-delteam],[data-editmsg],[data-delmsg],[data-rate],[data-rateopen],[data-point],[data-ptclose],[data-ptok],[data-wstep],[data-undo],[data-read],[data-msgopen],[data-askpick],[data-focus],[data-fclose],[data-fdone],[data-fundo],[data-fnext],[data-cancel],[data-uncancel],[data-delbook],[data-view],[data-day],[data-id],[data-go],[data-week],[data-act],[data-delidea],[data-editx],[data-delx],[data-xfilter]");if(!t)return;
+ var t=e.target.closest("[data-legal],[data-legtab],[data-legback],[data-today],[data-col],[data-mycol],[data-okx],[data-okagain],[data-mistab],[data-misok],[data-misall],[data-misedit],[data-misno],[data-misdel],[data-ori],[data-kd],[data-mtab],[data-brdel],[data-rgo],[data-rback],[data-rjump],[data-cpart],[data-radd],[data-carnetword],[data-rstart],[data-rdel],[data-rdrop],[data-rfinish],[data-vfilt],[data-vword],[data-vdel],[data-tipgo],[data-tipret],[data-grade],[data-th],[data-zone],[data-sundo],[data-imp],[data-edittip],[data-deltip],[data-note2tip],[data-mopen],[data-mtog],[data-mmin],[data-msave],[data-mskip],[data-ideaok],[data-ideano],[data-ideaedit],[data-ideaeditno],[data-alertok],[data-alertundo],[data-editnote],[data-delnote],[data-editstamp],[data-delstamp],[data-wmode],[data-boost],[data-unboost],[data-editteam],[data-delteam],[data-editmsg],[data-delmsg],[data-rate],[data-rateopen],[data-point],[data-ptclose],[data-ptok],[data-wstep],[data-undo],[data-read],[data-msgopen],[data-askpick],[data-focus],[data-fclose],[data-fdone],[data-fundo],[data-fnext],[data-cancel],[data-uncancel],[data-delbook],[data-view],[data-day],[data-id],[data-go],[data-week],[data-act],[data-delidea],[data-editx],[data-delx],[data-xfilter]");if(!t)return;
  if(t&&t.hasAttribute("data-mtab")){S.mTab=t.getAttribute("data-mtab");render();var mb=document.querySelector('[data-mtab="'+S.mTab+'"]');if(mb)mb.focus();return;}
  if(t.hasAttribute("data-ori")){oriClick(t);return;}
  if(t&&t.hasAttribute("data-kd")){kdClick(t);return;}

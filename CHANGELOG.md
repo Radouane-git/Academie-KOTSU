@@ -5,6 +5,16 @@ Numérotation : `MAJEUR.MINEUR.CORRECTIF` (ex. 0.2.1).
 - **mineur** (0.**2**.0) : une nouveauté (un réglage, un écran, une règle de planning) ;
 - **majeur** (**1**.0.0) : la version jugée stable après plusieurs semaines d'usage réel.
 
+## [0.52.0] – 2027-01-02
+
+**Le carnet de vocabulaire.** Bloc SQL « v0.52.0 » (nouvelle table `vocab`). Rien à changer dans la synchro ni dans le planning.
+- **Livres → Mon vocabulaire** : noter un mot ou une expression, sa définition, où on l'a lu (un livre ou ailleurs), la page et une phrase.
+- **La définition peut attendre** : le mot est marqué « à compléter », un filtre les retrouve ; chaque mot se modifie ou se retire.
+- **« + Un mot de ce livre »** sur le livre en cours.
+- **Impression, PDF, Word** par ordre alphabétique : tout le carnet, les mots d'un livre, ou ceux à compléter.
+- Les mots sont compris dans la sauvegarde et dans « Télécharger mes données ». Parents : leur nombre dans la bibliothèque des enfants.
+- Tests : `recette_vocabulaire.py` (nouveau).
+
 ## [0.51.0] – 2027-01-02
 
 **Le trajet se règle pour chaque enfant, et les vacances sont plus légères.** Aucun bloc SQL. Le planning change à la synchro suivante.

@@ -22,6 +22,7 @@ sans toucher aux vraies coches. Compter 10 minutes.
 - [ ] La bande des jours change de jour, ‹ › change de semaine ; Ma semaine n'a pas de liste de jours.
 - [ ] Bibliothèque : ajouter puis retirer un livre (ouvrir la ligne, « Retirer ce livre », puis « Oui, retirer ») ; Annuler referme le formulaire.
 - [ ] Carnet : écrire, fermer l'appli sans rien valider, rouvrir : le texte est là. Fiche : la retrouver depuis un livre lu.
+- [ ] Vocabulaire : ajouter un mot sans définition, le retrouver dans « À compléter », le compléter, imprimer les mots d'un livre.
 - [ ] Aucun horaire après 21h30, coucher au plus tard 22h00 ; rien après une activité sportive le soir.
 
 ## Parents
